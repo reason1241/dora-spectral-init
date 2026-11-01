@@ -1,0 +1,32 @@
+# Source layout
+
+| Package | Files and responsibilities |
+| --- | --- |
+| `adapters/` | `initialization.py`: spectral and matched-random factors. `model.py`: PEFT adapter construction, forward rules, and adapter state. |
+| `engine/` | `data.py`: splits, tokenization, batching, and answer parsing. `training.py`: optimization, checkpoints, and evaluation. `tracking.py`: scheduled development measurements and state preservation. `diagnostics.py`: effective-weight measurements and counterfactual probes. |
+| `workflows/` | `config.py`: search ranges and measurement schedules. `experiment.py`: prepare data and execute one run. `study.py`: staged search, selection, confirmation, and test access. `validation.py`: model and numerical correctness gates. |
+| `reporting/` | `export.py`: export run evidence and environment metadata. `analysis.py`: paired statistics and study reports. `curves.py`: learning-curve tables and plots. |
+| `common/` | `streams.py`: deterministic random streams. `numerics.py`: numerical comparison helpers. `provenance.py`: recursive package-source fingerprints. |
+
+The study workflow schedules individual experiments. Experiments assemble adapters and invoke
+the training engine, which records diagnostics and evaluation results. Reporting exports the
+evidence and analyzes completed studies. The shared helpers support these components.
+
+The study launcher remains `scripts/run_study.py`. Direct module commands are:
+
+```sh
+python -m dora_spectral.workflows.experiment --help
+python -m dora_spectral.workflows.validation --help
+python -m dora_spectral.workflows.study --help
+python -m dora_spectral.reporting.export --help
+```
+
+Search ranges, rank, and measurement schedules come from YAML, parsed by `workflows/config.py`.
+The staged protocol and selection rules live in `workflows/study.py`. The runner keeps one rank,
+eight conditions, and three epochs per study. See [the study guide](../../docs/RUN_STUDY.md)
+for the original and fixed-gamma recipes.
+
+Source fingerprints use package-relative paths and include every nested Python module.
+Existing frozen studies retain their original fingerprints and require their original code
+for continued execution. Offline analysis can still read historical evidence through the
+study's `analyze` command; recorded results and provenance are not rewritten.

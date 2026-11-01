@@ -7,7 +7,7 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from dora_spectral.initialization import (
+from dora_spectral.adapters.initialization import (
     Decomposition,
     Initialization,
     decompose,

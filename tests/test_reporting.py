@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from dora_spectral.reporting import export_run, export_runs
+from dora_spectral.reporting.export import export_run, export_runs
 
 
 def write_json(path, value):
@@ -19,7 +19,7 @@ def write_json(path, value):
 @pytest.fixture
 def candidate(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dora_spectral.reporting.getpass.getuser", lambda: "mchoi345")
+    monkeypatch.setattr("dora_spectral.reporting.export.getpass.getuser", lambda: "mchoi345")
 
     def create(name="A-S-s0"):
         directory = tmp_path / "runs" / "h100-check" / name
@@ -97,7 +97,7 @@ def test_copy_cli_works_without_model_dependencies(candidate):
         [
             sys.executable,
             "-m",
-            "dora_spectral.reporting",
+            "dora_spectral.reporting.export",
             "--runs",
             str(source.parent),
             "--user",
@@ -156,7 +156,7 @@ def test_runner_automatically_exports_each_outcome(tmp_path, monkeypatch, outcom
     pytest.importorskip("peft")
     from transformers import AutoTokenizer
 
-    from dora_spectral import experiment
+    from dora_spectral.workflows import experiment
 
     monkeypatch.chdir(tmp_path)
     config = {

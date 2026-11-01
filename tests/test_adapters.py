@@ -6,7 +6,7 @@ from reference import ControlledLinear
 from torch.func import functional_call
 from torch.nn import functional as F
 
-from dora_spectral.initialization import decompose, initialize_factors
+from dora_spectral.adapters.initialization import decompose, initialize_factors
 
 
 @pytest.fixture

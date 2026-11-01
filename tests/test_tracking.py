@@ -1,0 +1,159 @@
+import copy
+import json
+import random
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import torch
+from test_training import tiny_model
+
+from dora_spectral.adapters.model import attach
+from dora_spectral.engine import tracking
+from dora_spectral.engine.training import Budget, BudgetExpired, train, write_json
+
+
+@pytest.fixture
+def setup():
+    model = tiny_model()
+    attach(model, "D-R", rank=2, gamma=1, seed=2)
+    rows = [
+        {"id": 0, "input_ids": [1, 2, 3, 4], "labels": [-100, -100, 3, 4]},
+        {"id": 1, "input_ids": [2, 3, 4], "labels": [-100, 3, 4]},
+    ]
+    config = {
+        "rank": 2,
+        "gamma": 1,
+        "learning_rate": 0.01,
+        "batch_size": 2,
+        "microbatch_size": 1,
+        "epochs": 3,
+        "warmup_fraction": 0.03,
+        "pad_id": 0,
+        "max_new_tokens": 8,
+        "tracking": {"loss": {"steps": [0, 1, 2, "final"], "examples": 2}},
+    }
+    return model, rows, config, {"condition": "D-R", "seed": 0}
+
+
+def test_measurements_leave_training_and_schedule_unchanged(setup, tmp_path):
+    model, rows, config, metadata = setup
+    measured = copy.deepcopy(model)
+    tokenizer = SimpleNamespace(padding_side="right")
+    train(model, rows, config, 0, 3, tmp_path / "plain", Budget(1000), metadata, "cpu")
+    root = tmp_path / "tracked"
+    schedule = tracking.train_with_tracking(
+        measured, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
+    )
+    tracking.record_evaluation(
+        measured, tokenizer, rows, config, schedule, 3, root, Budget(1000), "cpu"
+    )
+    for left, right in zip(model.parameters(), measured.parameters(), strict=True):
+        torch.testing.assert_close(left, right, atol=0, rtol=0)
+    plain = [
+        json.loads(line) for line in (tmp_path / "plain/training.jsonl").read_text().splitlines()
+    ]
+    tracked = [json.loads(line) for line in (root / "training.jsonl").read_text().splitlines()]
+    assert [r["lr"] for r in tracked] == [r["lr"] for r in plain]
+    for step in range(4):
+        record = json.loads((root / f"tracking/step-{step}/loss.json").read_text())
+        assert record["cumulative_examples"] == step * 2
+        assert record["cumulative_supervised_tokens"] == step * 4
+        assert record["example_ids"] == [0, 1]
+    assert tokenizer.padding_side == "right"
+
+
+def test_evaluation_restores_state_even_on_error(setup):
+    model, _, _, _ = setup
+    model.train()
+    model.config.use_cache = False
+    tokenizer = SimpleNamespace(padding_side="right")
+    torch_state, python_state, numpy_state = (
+        torch.get_rng_state(),
+        random.getstate(),
+        np.random.get_state(),
+    )
+    with pytest.raises(BudgetExpired), tracking.evaluation_state(model, tokenizer):
+        model.eval()
+        model.config.use_cache = True
+        tokenizer.padding_side = "left"
+        torch.rand(5)
+        random.random()
+        np.random.rand(5)
+        raise BudgetExpired()
+    assert all(module.training for module in model.modules())
+    assert model.config.use_cache is False and tokenizer.padding_side == "right"
+    assert torch.equal(torch_state, torch.get_rng_state())
+    assert python_state == random.getstate()
+    np.testing.assert_equal(numpy_state, np.random.get_state())
+
+
+def test_resume_retries_measurement_without_repeating_updates(setup, tmp_path, monkeypatch):
+    model, rows, config, metadata = setup
+    reference = copy.deepcopy(model)
+    train(reference, rows, config, 0, 3, tmp_path / "plain", Budget(1000), metadata, "cpu")
+    original = tracking.answer_nll
+    calls = 0
+
+    def interrupted(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:  # step 0 saved; step 1 checkpoint saved, measurement interrupted
+            torch.rand(5)
+            raise BudgetExpired()
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(tracking, "answer_nll", interrupted)
+    tokenizer = SimpleNamespace(padding_side="right")
+    root = tmp_path / "resume"
+    with pytest.raises(BudgetExpired):
+        tracking.train_with_tracking(
+            model, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
+        )
+    assert (root / "tracking/step-0/loss.json").exists()
+    assert not (root / "tracking/step-1/loss.json").exists()
+    tracking.train_with_tracking(
+        model, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
+    )
+    assert len((root / "training.jsonl").read_text().splitlines()) == 3
+    for left, right in zip(reference.parameters(), model.parameters(), strict=True):
+        torch.testing.assert_close(left, right, atol=0, rtol=0)
+    (root / "tracking/step-0/loss.json").unlink()
+    with pytest.raises(ValueError, match="missing loss measurement"):
+        tracking.train_with_tracking(
+            model, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
+        )
+
+
+def test_endpoint_reuses_predictions_and_loss(setup, tmp_path, monkeypatch):
+    model, rows, config, _ = setup
+    tokenizer = SimpleNamespace(padding_side="right")
+    schedule = {name: {"steps": [3], "examples": 2} for name in ("accuracy", "loss")}
+    predictions = [
+        {"id": i, "correct": bool(i), "truncated": False, "parsed": "1"} for i in range(2)
+    ]
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("endpoint should reuse its evaluation")
+
+    monkeypatch.setattr(tracking, "evaluate", unexpected)
+    monkeypatch.setattr(tracking, "answer_nll", unexpected)
+    write_json(tmp_path / "training-summary.json", {"cumulative_examples": 6})
+    for _ in range(2):  # idempotent on retry
+        tracking.record_evaluation(
+            model,
+            tokenizer,
+            rows,
+            config,
+            schedule,
+            3,
+            tmp_path,
+            Budget(1000),
+            "cpu",
+            existing={"predictions": predictions, "metrics": {"answer_nll": 0.5, "seconds": 2}},
+            existing_nll_seconds=1,
+        )
+    result = json.loads((tmp_path / "tracking/step-3/accuracy.json").read_text())
+    assert result["accuracy"] == 50
+    assert result["evaluation_seconds"] == 3
+    assert result["example_ids"] == [0, 1]

@@ -1,0 +1,3626 @@
+{
+  "A-S": {
+    "passed": true,
+    "logits": {
+      "positions": 279,
+      "max_error": 0.0,
+      "relative_rms": 0.0,
+      "next_token_agreement": 1.0
+    },
+    "max_effective_weight_relative_error": 0.0,
+    "audit": {
+      "condition": "A-S",
+      "backend": "peft",
+      "stream_version": "dora-streams-v1",
+      "seed_block": 0,
+      "layers": [
+        {
+          "name": "model.layers.0.self_attn.q_proj",
+          "reference_factor_seed": 14951198113637959414,
+          "initialization_seed": 18430430853280097008,
+          "factor_spectrum_relative_errors": [
+            3.327616582282644e-07,
+            4.3295312934787944e-07
+          ]
+        },
+        {
+          "name": "model.layers.0.self_attn.v_proj",
+          "reference_factor_seed": 4412992464525775300,
+          "initialization_seed": 16608743830365132128,
+          "factor_spectrum_relative_errors": [
+            1.4609202025894774e-06,
+            1.5856435311434325e-06
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.q_proj",
+          "reference_factor_seed": 15190940565418351263,
+          "initialization_seed": 14919593302565879418,
+          "factor_spectrum_relative_errors": [
+            7.19943329841044e-07,
+            9.527826705379994e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.v_proj",
+          "reference_factor_seed": 13385993069639137595,
+          "initialization_seed": 14268218132525140589,
+          "factor_spectrum_relative_errors": [
+            5.68374616705114e-07,
+            1.0305548130418174e-06
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.q_proj",
+          "reference_factor_seed": 10287191619737569361,
+          "initialization_seed": 6707972025163292427,
+          "factor_spectrum_relative_errors": [
+            1.9424846868787427e-06,
+            1.0866157253985875e-06
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.v_proj",
+          "reference_factor_seed": 8424945752274050415,
+          "initialization_seed": 11701574342445167691,
+          "factor_spectrum_relative_errors": [
+            1.1386345022401656e-06,
+            1.4809600088483421e-06
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.q_proj",
+          "reference_factor_seed": 7909111158297001860,
+          "initialization_seed": 16070249955871609487,
+          "factor_spectrum_relative_errors": [
+            1.2791433618986048e-06,
+            1.6215614095926867e-06
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.v_proj",
+          "reference_factor_seed": 14765548234538831093,
+          "initialization_seed": 5372372043019350505,
+          "factor_spectrum_relative_errors": [
+            1.0633546025928808e-06,
+            1.0282457196808537e-06
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.q_proj",
+          "reference_factor_seed": 16563898016958943836,
+          "initialization_seed": 16877369503220579937,
+          "factor_spectrum_relative_errors": [
+            8.324007580995385e-07,
+            1.0687432450140477e-06
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.v_proj",
+          "reference_factor_seed": 6254071181726176640,
+          "initialization_seed": 218553535592171170,
+          "factor_spectrum_relative_errors": [
+            1.4671601320515038e-06,
+            2.272350911880494e-06
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.q_proj",
+          "reference_factor_seed": 442364912167869624,
+          "initialization_seed": 14402146591412635936,
+          "factor_spectrum_relative_errors": [
+            1.1272051096966607e-06,
+            6.520193664982799e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.v_proj",
+          "reference_factor_seed": 781037372852957017,
+          "initialization_seed": 11529519645831230689,
+          "factor_spectrum_relative_errors": [
+            2.054026936093578e-06,
+            2.557365633037989e-06
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.q_proj",
+          "reference_factor_seed": 7421620993856604749,
+          "initialization_seed": 13747749649866581399,
+          "factor_spectrum_relative_errors": [
+            3.031067990377778e-06,
+            1.984934897336643e-06
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.v_proj",
+          "reference_factor_seed": 13746450614649291035,
+          "initialization_seed": 13017947143787337619,
+          "factor_spectrum_relative_errors": [
+            9.134133733823546e-07,
+            8.010148917492188e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.q_proj",
+          "reference_factor_seed": 7400118559267527543,
+          "initialization_seed": 8057243687915831856,
+          "factor_spectrum_relative_errors": [
+            8.081502187451406e-07,
+            1.451907792215934e-06
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.v_proj",
+          "reference_factor_seed": 11390280115562697579,
+          "initialization_seed": 6263876472195035975,
+          "factor_spectrum_relative_errors": [
+            1.5340498293880955e-06,
+            1.147089051301009e-06
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.q_proj",
+          "reference_factor_seed": 5984750061815803918,
+          "initialization_seed": 11613364401322797197,
+          "factor_spectrum_relative_errors": [
+            3.0563594464183552e-06,
+            1.7824720544012962e-06
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.v_proj",
+          "reference_factor_seed": 4188073090451155666,
+          "initialization_seed": 8971192921965906675,
+          "factor_spectrum_relative_errors": [
+            5.283748691908841e-07,
+            1.5090608940226957e-06
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.q_proj",
+          "reference_factor_seed": 6630680283363394094,
+          "initialization_seed": 15320523114777950375,
+          "factor_spectrum_relative_errors": [
+            2.4491014301020186e-06,
+            1.1825337651316659e-06
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.v_proj",
+          "reference_factor_seed": 11391825510180195689,
+          "initialization_seed": 16094982176249325248,
+          "factor_spectrum_relative_errors": [
+            1.0426717835798627e-06,
+            1.0433802799525438e-06
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.q_proj",
+          "reference_factor_seed": 15451435765444285706,
+          "initialization_seed": 8334703119009277926,
+          "factor_spectrum_relative_errors": [
+            2.9017880933679407e-06,
+            1.3840501651429804e-06
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.v_proj",
+          "reference_factor_seed": 6441814540079459794,
+          "initialization_seed": 10713772855522361599,
+          "factor_spectrum_relative_errors": [
+            9.374167575515457e-07,
+            9.71566691987391e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.q_proj",
+          "reference_factor_seed": 14200836375945767072,
+          "initialization_seed": 6891736319227097434,
+          "factor_spectrum_relative_errors": [
+            9.415929298484116e-07,
+            3.1616036721970886e-06
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.v_proj",
+          "reference_factor_seed": 565626404181888028,
+          "initialization_seed": 8337318169474013417,
+          "factor_spectrum_relative_errors": [
+            1.1554967613847111e-06,
+            1.0719649026214029e-06
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.q_proj",
+          "reference_factor_seed": 15827643601599953232,
+          "initialization_seed": 13463048881078002397,
+          "factor_spectrum_relative_errors": [
+            1.9592296212067595e-06,
+            1.293309992433933e-06
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.v_proj",
+          "reference_factor_seed": 17060130209424754435,
+          "initialization_seed": 17654339504477229048,
+          "factor_spectrum_relative_errors": [
+            1.0533776730881073e-06,
+            2.0416389361344045e-06
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.q_proj",
+          "reference_factor_seed": 14488382077651265619,
+          "initialization_seed": 3260058172156156916,
+          "factor_spectrum_relative_errors": [
+            1.4193562947184546e-06,
+            9.007690096041188e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.v_proj",
+          "reference_factor_seed": 16730199593703054578,
+          "initialization_seed": 516215969936583643,
+          "factor_spectrum_relative_errors": [
+            7.466766760444443e-07,
+            8.453849886791431e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.q_proj",
+          "reference_factor_seed": 4561319239820882805,
+          "initialization_seed": 1865131911942022216,
+          "factor_spectrum_relative_errors": [
+            8.770268209445931e-07,
+            7.297304023268225e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.v_proj",
+          "reference_factor_seed": 8168199586716817292,
+          "initialization_seed": 481481550162369678,
+          "factor_spectrum_relative_errors": [
+            1.4263230241340352e-06,
+            9.968717904484947e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.q_proj",
+          "reference_factor_seed": 149180129262453185,
+          "initialization_seed": 17469652342550483795,
+          "factor_spectrum_relative_errors": [
+            4.6969057621026877e-07,
+            5.079231186755351e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.v_proj",
+          "reference_factor_seed": 12495241406338828333,
+          "initialization_seed": 5957897974671301247,
+          "factor_spectrum_relative_errors": [
+            1.6212474065468996e-06,
+            2.4335781745321583e-06
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.q_proj",
+          "reference_factor_seed": 4226183573152783298,
+          "initialization_seed": 11600162137320171333,
+          "factor_spectrum_relative_errors": [
+            1.190338707601768e-06,
+            1.617120574337605e-06
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.v_proj",
+          "reference_factor_seed": 12852481197109004176,
+          "initialization_seed": 5973343717345473126,
+          "factor_spectrum_relative_errors": [
+            7.453824082404026e-07,
+            8.940735938267608e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.q_proj",
+          "reference_factor_seed": 17956866513788112472,
+          "initialization_seed": 15327702257463855544,
+          "factor_spectrum_relative_errors": [
+            1.944615860338672e-06,
+            1.2470839010347845e-06
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.v_proj",
+          "reference_factor_seed": 794008578488725459,
+          "initialization_seed": 8760770470565071922,
+          "factor_spectrum_relative_errors": [
+            6.010633910591423e-07,
+            1.0720054888224695e-06
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.q_proj",
+          "reference_factor_seed": 10196619895742915525,
+          "initialization_seed": 12772722212441952349,
+          "factor_spectrum_relative_errors": [
+            1.8979551441589138e-06,
+            2.17870501728612e-06
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.v_proj",
+          "reference_factor_seed": 18397409311440704819,
+          "initialization_seed": 2049498367426819529,
+          "factor_spectrum_relative_errors": [
+            4.399779527375358e-07,
+            2.227368895546533e-06
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.q_proj",
+          "reference_factor_seed": 4060165045810680343,
+          "initialization_seed": 404337155980913309,
+          "factor_spectrum_relative_errors": [
+            1.7108523024944589e-06,
+            2.30255886890518e-06
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.v_proj",
+          "reference_factor_seed": 14454615526741506761,
+          "initialization_seed": 13904615493881546345,
+          "factor_spectrum_relative_errors": [
+            1.1631079814833356e-06,
+            1.2258492461114656e-06
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.q_proj",
+          "reference_factor_seed": 875307765800392523,
+          "initialization_seed": 8253223420074933573,
+          "factor_spectrum_relative_errors": [
+            1.4956150380385225e-06,
+            6.257341169657593e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.v_proj",
+          "reference_factor_seed": 14387251480378206212,
+          "initialization_seed": 6176768981749376974,
+          "factor_spectrum_relative_errors": [
+            1.1310654599583359e-06,
+            2.007732518904959e-06
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.q_proj",
+          "reference_factor_seed": 1677056466216572490,
+          "initialization_seed": 2366340121508936832,
+          "factor_spectrum_relative_errors": [
+            1.0984188065776834e-06,
+            1.0743015081970952e-06
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.v_proj",
+          "reference_factor_seed": 5712109284219290898,
+          "initialization_seed": 6505741234880549032,
+          "factor_spectrum_relative_errors": [
+            8.222787073464133e-07,
+            2.3062104901327984e-06
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.q_proj",
+          "reference_factor_seed": 255660294955141259,
+          "initialization_seed": 11185970282248976384,
+          "factor_spectrum_relative_errors": [
+            9.194056360684044e-07,
+            4.2010523770841246e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.v_proj",
+          "reference_factor_seed": 1583483807411396993,
+          "initialization_seed": 17512248070871246648,
+          "factor_spectrum_relative_errors": [
+            6.717598921568424e-07,
+            2.6792513381224126e-06
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.q_proj",
+          "reference_factor_seed": 11918564540883936728,
+          "initialization_seed": 2840393490376731329,
+          "factor_spectrum_relative_errors": [
+            7.428252501995303e-07,
+            9.913175063047674e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.v_proj",
+          "reference_factor_seed": 13849697367153143267,
+          "initialization_seed": 8052087823271403442,
+          "factor_spectrum_relative_errors": [
+            1.4664307173006819e-06,
+            1.258111637980619e-06
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.q_proj",
+          "reference_factor_seed": 14041028869093595126,
+          "initialization_seed": 2929957888651912583,
+          "factor_spectrum_relative_errors": [
+            5.089991645945702e-07,
+            5.930905331297254e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.v_proj",
+          "reference_factor_seed": 9517423219490705874,
+          "initialization_seed": 13388385267441958535,
+          "factor_spectrum_relative_errors": [
+            9.370178872813995e-07,
+            1.3521487289835932e-06
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.q_proj",
+          "reference_factor_seed": 12699485793366986954,
+          "initialization_seed": 12784884841833089415,
+          "factor_spectrum_relative_errors": [
+            1.1584388630581088e-06,
+            1.1465676834632177e-06
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.v_proj",
+          "reference_factor_seed": 10983380343418279574,
+          "initialization_seed": 17380508732041454339,
+          "factor_spectrum_relative_errors": [
+            3.4715867514023557e-07,
+            7.367004286606971e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.q_proj",
+          "reference_factor_seed": 10242765333482533751,
+          "initialization_seed": 16576371523850298515,
+          "factor_spectrum_relative_errors": [
+            1.3659355317940935e-06,
+            1.2166215128672775e-06
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.v_proj",
+          "reference_factor_seed": 2027755820735550837,
+          "initialization_seed": 14204444236357374759,
+          "factor_spectrum_relative_errors": [
+            1.110048856389767e-06,
+            1.4939581660655676e-06
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.q_proj",
+          "reference_factor_seed": 14969533496407318863,
+          "initialization_seed": 5241142361215045511,
+          "factor_spectrum_relative_errors": [
+            1.2339928616711404e-06,
+            1.1805190069935634e-06
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.v_proj",
+          "reference_factor_seed": 5820909847908238745,
+          "initialization_seed": 12248378152959323400,
+          "factor_spectrum_relative_errors": [
+            1.3272127716845716e-06,
+            1.5340868912971928e-06
+          ]
+        }
+      ],
+      "trainable_parameters": 1089536
+    }
+  },
+  "A-R": {
+    "passed": true,
+    "logits": {
+      "positions": 279,
+      "max_error": 0.0,
+      "relative_rms": 0.0,
+      "next_token_agreement": 1.0
+    },
+    "max_effective_weight_relative_error": 0.0,
+    "audit": {
+      "condition": "A-R",
+      "backend": "peft",
+      "stream_version": "dora-streams-v1",
+      "seed_block": 0,
+      "layers": [
+        {
+          "name": "model.layers.0.self_attn.q_proj",
+          "reference_factor_seed": 14951198113637959414,
+          "initialization_seed": 18430430853280097008,
+          "factor_spectrum_relative_errors": [
+            9.324002547828059e-08,
+            3.281461431470234e-07
+          ]
+        },
+        {
+          "name": "model.layers.0.self_attn.v_proj",
+          "reference_factor_seed": 4412992464525775300,
+          "initialization_seed": 16608743830365132128,
+          "factor_spectrum_relative_errors": [
+            1.54369189431236e-07,
+            3.1499018859904027e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.q_proj",
+          "reference_factor_seed": 15190940565418351263,
+          "initialization_seed": 14919593302565879418,
+          "factor_spectrum_relative_errors": [
+            2.805033147978975e-07,
+            1.983458020049511e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.v_proj",
+          "reference_factor_seed": 13385993069639137595,
+          "initialization_seed": 14268218132525140589,
+          "factor_spectrum_relative_errors": [
+            1.535257183604699e-07,
+            2.3549772265596403e-07
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.q_proj",
+          "reference_factor_seed": 10287191619737569361,
+          "initialization_seed": 6707972025163292427,
+          "factor_spectrum_relative_errors": [
+            2.569300932009355e-07,
+            1.5001485564880568e-07
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.v_proj",
+          "reference_factor_seed": 8424945752274050415,
+          "initialization_seed": 11701574342445167691,
+          "factor_spectrum_relative_errors": [
+            1.5517858287239505e-07,
+            2.1502175684418035e-07
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.q_proj",
+          "reference_factor_seed": 7909111158297001860,
+          "initialization_seed": 16070249955871609487,
+          "factor_spectrum_relative_errors": [
+            2.9187074801484414e-07,
+            2.2428842783028813e-07
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.v_proj",
+          "reference_factor_seed": 14765548234538831093,
+          "initialization_seed": 5372372043019350505,
+          "factor_spectrum_relative_errors": [
+            2.2480016070858255e-07,
+            2.680571071778104e-07
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.q_proj",
+          "reference_factor_seed": 16563898016958943836,
+          "initialization_seed": 16877369503220579937,
+          "factor_spectrum_relative_errors": [
+            9.24889747011548e-08,
+            1.1426471502318236e-07
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.v_proj",
+          "reference_factor_seed": 6254071181726176640,
+          "initialization_seed": 218553535592171170,
+          "factor_spectrum_relative_errors": [
+            1.938668816592326e-07,
+            2.8486499559221556e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.q_proj",
+          "reference_factor_seed": 442364912167869624,
+          "initialization_seed": 14402146591412635936,
+          "factor_spectrum_relative_errors": [
+            2.975131678795151e-07,
+            1.36928036909012e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.v_proj",
+          "reference_factor_seed": 781037372852957017,
+          "initialization_seed": 11529519645831230689,
+          "factor_spectrum_relative_errors": [
+            2.918521886385861e-07,
+            1.168343857216314e-07
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.q_proj",
+          "reference_factor_seed": 7421620993856604749,
+          "initialization_seed": 13747749649866581399,
+          "factor_spectrum_relative_errors": [
+            1.9174760268469981e-07,
+            2.394926639226469e-07
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.v_proj",
+          "reference_factor_seed": 13746450614649291035,
+          "initialization_seed": 13017947143787337619,
+          "factor_spectrum_relative_errors": [
+            1.7011812758482847e-07,
+            1.9703345799371164e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.q_proj",
+          "reference_factor_seed": 7400118559267527543,
+          "initialization_seed": 8057243687915831856,
+          "factor_spectrum_relative_errors": [
+            1.624925971555058e-07,
+            2.855543357327406e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.v_proj",
+          "reference_factor_seed": 11390280115562697579,
+          "initialization_seed": 6263876472195035975,
+          "factor_spectrum_relative_errors": [
+            1.596708187889817e-07,
+            1.7246418337890645e-07
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.q_proj",
+          "reference_factor_seed": 5984750061815803918,
+          "initialization_seed": 11613364401322797197,
+          "factor_spectrum_relative_errors": [
+            1.7399092655523418e-07,
+            2.3405004867527168e-07
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.v_proj",
+          "reference_factor_seed": 4188073090451155666,
+          "initialization_seed": 8971192921965906675,
+          "factor_spectrum_relative_errors": [
+            1.507446683035596e-07,
+            2.9468282036759774e-07
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.q_proj",
+          "reference_factor_seed": 6630680283363394094,
+          "initialization_seed": 15320523114777950375,
+          "factor_spectrum_relative_errors": [
+            2.887349239699688e-07,
+            2.2267001043019263e-07
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.v_proj",
+          "reference_factor_seed": 11391825510180195689,
+          "initialization_seed": 16094982176249325248,
+          "factor_spectrum_relative_errors": [
+            2.47673938247317e-07,
+            2.491615020971949e-07
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.q_proj",
+          "reference_factor_seed": 15451435765444285706,
+          "initialization_seed": 8334703119009277926,
+          "factor_spectrum_relative_errors": [
+            1.9348634339166892e-07,
+            3.939748864922876e-07
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.v_proj",
+          "reference_factor_seed": 6441814540079459794,
+          "initialization_seed": 10713772855522361599,
+          "factor_spectrum_relative_errors": [
+            2.3147856609284645e-07,
+            2.2561738433068967e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.q_proj",
+          "reference_factor_seed": 14200836375945767072,
+          "initialization_seed": 6891736319227097434,
+          "factor_spectrum_relative_errors": [
+            2.0417122925664444e-07,
+            1.7239634075849608e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.v_proj",
+          "reference_factor_seed": 565626404181888028,
+          "initialization_seed": 8337318169474013417,
+          "factor_spectrum_relative_errors": [
+            2.8024913945046137e-07,
+            2.521500448438019e-07
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.q_proj",
+          "reference_factor_seed": 15827643601599953232,
+          "initialization_seed": 13463048881078002397,
+          "factor_spectrum_relative_errors": [
+            2.2965885193571012e-07,
+            2.333933792897369e-07
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.v_proj",
+          "reference_factor_seed": 17060130209424754435,
+          "initialization_seed": 17654339504477229048,
+          "factor_spectrum_relative_errors": [
+            2.7802570912172087e-07,
+            2.4120842567754153e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.q_proj",
+          "reference_factor_seed": 14488382077651265619,
+          "initialization_seed": 3260058172156156916,
+          "factor_spectrum_relative_errors": [
+            2.924104478552181e-07,
+            2.9425532943605504e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.v_proj",
+          "reference_factor_seed": 16730199593703054578,
+          "initialization_seed": 516215969936583643,
+          "factor_spectrum_relative_errors": [
+            2.724546277477202e-07,
+            2.0068519290816766e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.q_proj",
+          "reference_factor_seed": 4561319239820882805,
+          "initialization_seed": 1865131911942022216,
+          "factor_spectrum_relative_errors": [
+            1.5557904475826945e-07,
+            2.592984174043522e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.v_proj",
+          "reference_factor_seed": 8168199586716817292,
+          "initialization_seed": 481481550162369678,
+          "factor_spectrum_relative_errors": [
+            2.347703400573664e-07,
+            1.8587905969980056e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.q_proj",
+          "reference_factor_seed": 149180129262453185,
+          "initialization_seed": 17469652342550483795,
+          "factor_spectrum_relative_errors": [
+            2.8886947234241234e-07,
+            3.335577218877006e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.v_proj",
+          "reference_factor_seed": 12495241406338828333,
+          "initialization_seed": 5957897974671301247,
+          "factor_spectrum_relative_errors": [
+            2.2020886092377623e-07,
+            3.494679390314559e-07
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.q_proj",
+          "reference_factor_seed": 4226183573152783298,
+          "initialization_seed": 11600162137320171333,
+          "factor_spectrum_relative_errors": [
+            2.015487865492105e-07,
+            2.667867136096902e-07
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.v_proj",
+          "reference_factor_seed": 12852481197109004176,
+          "initialization_seed": 5973343717345473126,
+          "factor_spectrum_relative_errors": [
+            2.4023520950322563e-07,
+            1.9020586705664755e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.q_proj",
+          "reference_factor_seed": 17956866513788112472,
+          "initialization_seed": 15327702257463855544,
+          "factor_spectrum_relative_errors": [
+            1.1402554633832551e-07,
+            1.8974996862652915e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.v_proj",
+          "reference_factor_seed": 794008578488725459,
+          "initialization_seed": 8760770470565071922,
+          "factor_spectrum_relative_errors": [
+            3.1674377964918676e-07,
+            2.0630756125683547e-07
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.q_proj",
+          "reference_factor_seed": 10196619895742915525,
+          "initialization_seed": 12772722212441952349,
+          "factor_spectrum_relative_errors": [
+            2.000381442712751e-07,
+            2.8060594559065066e-07
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.v_proj",
+          "reference_factor_seed": 18397409311440704819,
+          "initialization_seed": 2049498367426819529,
+          "factor_spectrum_relative_errors": [
+            1.6364573696137086e-07,
+            2.0699729930129251e-07
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.q_proj",
+          "reference_factor_seed": 4060165045810680343,
+          "initialization_seed": 404337155980913309,
+          "factor_spectrum_relative_errors": [
+            2.4912532126109e-07,
+            2.4536757337045856e-07
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.v_proj",
+          "reference_factor_seed": 14454615526741506761,
+          "initialization_seed": 13904615493881546345,
+          "factor_spectrum_relative_errors": [
+            2.1830290108937334e-07,
+            2.479754357409547e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.q_proj",
+          "reference_factor_seed": 875307765800392523,
+          "initialization_seed": 8253223420074933573,
+          "factor_spectrum_relative_errors": [
+            1.0308458797680942e-07,
+            2.541181061133102e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.v_proj",
+          "reference_factor_seed": 14387251480378206212,
+          "initialization_seed": 6176768981749376974,
+          "factor_spectrum_relative_errors": [
+            2.3053496533975704e-07,
+            3.045242067400977e-07
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.q_proj",
+          "reference_factor_seed": 1677056466216572490,
+          "initialization_seed": 2366340121508936832,
+          "factor_spectrum_relative_errors": [
+            2.3925684899950284e-07,
+            2.3272617966085818e-07
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.v_proj",
+          "reference_factor_seed": 5712109284219290898,
+          "initialization_seed": 6505741234880549032,
+          "factor_spectrum_relative_errors": [
+            2.905313181145175e-07,
+            2.790129087770765e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.q_proj",
+          "reference_factor_seed": 255660294955141259,
+          "initialization_seed": 11185970282248976384,
+          "factor_spectrum_relative_errors": [
+            1.0536748362710568e-07,
+            2.888922381316661e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.v_proj",
+          "reference_factor_seed": 1583483807411396993,
+          "initialization_seed": 17512248070871246648,
+          "factor_spectrum_relative_errors": [
+            2.545820620980521e-07,
+            1.9222102309868205e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.q_proj",
+          "reference_factor_seed": 11918564540883936728,
+          "initialization_seed": 2840393490376731329,
+          "factor_spectrum_relative_errors": [
+            1.848198678544577e-07,
+            1.5799335528754455e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.v_proj",
+          "reference_factor_seed": 13849697367153143267,
+          "initialization_seed": 8052087823271403442,
+          "factor_spectrum_relative_errors": [
+            2.1147943130017666e-07,
+            2.699049446164281e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.q_proj",
+          "reference_factor_seed": 14041028869093595126,
+          "initialization_seed": 2929957888651912583,
+          "factor_spectrum_relative_errors": [
+            2.544995822972851e-07,
+            1.3889997774185758e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.v_proj",
+          "reference_factor_seed": 9517423219490705874,
+          "initialization_seed": 13388385267441958535,
+          "factor_spectrum_relative_errors": [
+            2.3152237815793342e-07,
+            1.6932561663907109e-07
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.q_proj",
+          "reference_factor_seed": 12699485793366986954,
+          "initialization_seed": 12784884841833089415,
+          "factor_spectrum_relative_errors": [
+            3.026661943295039e-07,
+            2.3646533975352213e-07
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.v_proj",
+          "reference_factor_seed": 10983380343418279574,
+          "initialization_seed": 17380508732041454339,
+          "factor_spectrum_relative_errors": [
+            1.6901064725516335e-07,
+            2.306864530510211e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.q_proj",
+          "reference_factor_seed": 10242765333482533751,
+          "initialization_seed": 16576371523850298515,
+          "factor_spectrum_relative_errors": [
+            3.1734793992654886e-07,
+            2.38705865740485e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.v_proj",
+          "reference_factor_seed": 2027755820735550837,
+          "initialization_seed": 14204444236357374759,
+          "factor_spectrum_relative_errors": [
+            2.3764725654018548e-07,
+            9.764704600456753e-08
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.q_proj",
+          "reference_factor_seed": 14969533496407318863,
+          "initialization_seed": 5241142361215045511,
+          "factor_spectrum_relative_errors": [
+            1.8957517511353217e-07,
+            2.1584085629910987e-07
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.v_proj",
+          "reference_factor_seed": 5820909847908238745,
+          "initialization_seed": 12248378152959323400,
+          "factor_spectrum_relative_errors": [
+            1.5067124081724614e-07,
+            2.3377883451303205e-07
+          ]
+        }
+      ],
+      "trainable_parameters": 1089536
+    }
+  },
+  "D-S": {
+    "passed": true,
+    "logits": {
+      "positions": 279,
+      "max_error": 0.0,
+      "relative_rms": 0.0,
+      "next_token_agreement": 1.0
+    },
+    "max_effective_weight_relative_error": 2.841026436328775e-08,
+    "audit": {
+      "condition": "D-S",
+      "backend": "peft",
+      "stream_version": "dora-streams-v1",
+      "seed_block": 0,
+      "layers": [
+        {
+          "name": "model.layers.0.self_attn.q_proj",
+          "reference_factor_seed": 14951198113637959414,
+          "initialization_seed": 18430430853280097008,
+          "factor_spectrum_relative_errors": [
+            3.327616582282644e-07,
+            4.3295312934787944e-07
+          ]
+        },
+        {
+          "name": "model.layers.0.self_attn.v_proj",
+          "reference_factor_seed": 4412992464525775300,
+          "initialization_seed": 16608743830365132128,
+          "factor_spectrum_relative_errors": [
+            1.4609202025894774e-06,
+            1.5856435311434325e-06
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.q_proj",
+          "reference_factor_seed": 15190940565418351263,
+          "initialization_seed": 14919593302565879418,
+          "factor_spectrum_relative_errors": [
+            7.19943329841044e-07,
+            9.527826705379994e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.v_proj",
+          "reference_factor_seed": 13385993069639137595,
+          "initialization_seed": 14268218132525140589,
+          "factor_spectrum_relative_errors": [
+            5.68374616705114e-07,
+            1.0305548130418174e-06
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.q_proj",
+          "reference_factor_seed": 10287191619737569361,
+          "initialization_seed": 6707972025163292427,
+          "factor_spectrum_relative_errors": [
+            1.9424846868787427e-06,
+            1.0866157253985875e-06
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.v_proj",
+          "reference_factor_seed": 8424945752274050415,
+          "initialization_seed": 11701574342445167691,
+          "factor_spectrum_relative_errors": [
+            1.1386345022401656e-06,
+            1.4809600088483421e-06
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.q_proj",
+          "reference_factor_seed": 7909111158297001860,
+          "initialization_seed": 16070249955871609487,
+          "factor_spectrum_relative_errors": [
+            1.2791433618986048e-06,
+            1.6215614095926867e-06
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.v_proj",
+          "reference_factor_seed": 14765548234538831093,
+          "initialization_seed": 5372372043019350505,
+          "factor_spectrum_relative_errors": [
+            1.0633546025928808e-06,
+            1.0282457196808537e-06
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.q_proj",
+          "reference_factor_seed": 16563898016958943836,
+          "initialization_seed": 16877369503220579937,
+          "factor_spectrum_relative_errors": [
+            8.324007580995385e-07,
+            1.0687432450140477e-06
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.v_proj",
+          "reference_factor_seed": 6254071181726176640,
+          "initialization_seed": 218553535592171170,
+          "factor_spectrum_relative_errors": [
+            1.4671601320515038e-06,
+            2.272350911880494e-06
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.q_proj",
+          "reference_factor_seed": 442364912167869624,
+          "initialization_seed": 14402146591412635936,
+          "factor_spectrum_relative_errors": [
+            1.1272051096966607e-06,
+            6.520193664982799e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.v_proj",
+          "reference_factor_seed": 781037372852957017,
+          "initialization_seed": 11529519645831230689,
+          "factor_spectrum_relative_errors": [
+            2.054026936093578e-06,
+            2.557365633037989e-06
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.q_proj",
+          "reference_factor_seed": 7421620993856604749,
+          "initialization_seed": 13747749649866581399,
+          "factor_spectrum_relative_errors": [
+            3.031067990377778e-06,
+            1.984934897336643e-06
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.v_proj",
+          "reference_factor_seed": 13746450614649291035,
+          "initialization_seed": 13017947143787337619,
+          "factor_spectrum_relative_errors": [
+            9.134133733823546e-07,
+            8.010148917492188e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.q_proj",
+          "reference_factor_seed": 7400118559267527543,
+          "initialization_seed": 8057243687915831856,
+          "factor_spectrum_relative_errors": [
+            8.081502187451406e-07,
+            1.451907792215934e-06
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.v_proj",
+          "reference_factor_seed": 11390280115562697579,
+          "initialization_seed": 6263876472195035975,
+          "factor_spectrum_relative_errors": [
+            1.5340498293880955e-06,
+            1.147089051301009e-06
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.q_proj",
+          "reference_factor_seed": 5984750061815803918,
+          "initialization_seed": 11613364401322797197,
+          "factor_spectrum_relative_errors": [
+            3.0563594464183552e-06,
+            1.7824720544012962e-06
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.v_proj",
+          "reference_factor_seed": 4188073090451155666,
+          "initialization_seed": 8971192921965906675,
+          "factor_spectrum_relative_errors": [
+            5.283748691908841e-07,
+            1.5090608940226957e-06
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.q_proj",
+          "reference_factor_seed": 6630680283363394094,
+          "initialization_seed": 15320523114777950375,
+          "factor_spectrum_relative_errors": [
+            2.4491014301020186e-06,
+            1.1825337651316659e-06
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.v_proj",
+          "reference_factor_seed": 11391825510180195689,
+          "initialization_seed": 16094982176249325248,
+          "factor_spectrum_relative_errors": [
+            1.0426717835798627e-06,
+            1.0433802799525438e-06
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.q_proj",
+          "reference_factor_seed": 15451435765444285706,
+          "initialization_seed": 8334703119009277926,
+          "factor_spectrum_relative_errors": [
+            2.9017880933679407e-06,
+            1.3840501651429804e-06
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.v_proj",
+          "reference_factor_seed": 6441814540079459794,
+          "initialization_seed": 10713772855522361599,
+          "factor_spectrum_relative_errors": [
+            9.374167575515457e-07,
+            9.71566691987391e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.q_proj",
+          "reference_factor_seed": 14200836375945767072,
+          "initialization_seed": 6891736319227097434,
+          "factor_spectrum_relative_errors": [
+            9.415929298484116e-07,
+            3.1616036721970886e-06
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.v_proj",
+          "reference_factor_seed": 565626404181888028,
+          "initialization_seed": 8337318169474013417,
+          "factor_spectrum_relative_errors": [
+            1.1554967613847111e-06,
+            1.0719649026214029e-06
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.q_proj",
+          "reference_factor_seed": 15827643601599953232,
+          "initialization_seed": 13463048881078002397,
+          "factor_spectrum_relative_errors": [
+            1.9592296212067595e-06,
+            1.293309992433933e-06
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.v_proj",
+          "reference_factor_seed": 17060130209424754435,
+          "initialization_seed": 17654339504477229048,
+          "factor_spectrum_relative_errors": [
+            1.0533776730881073e-06,
+            2.0416389361344045e-06
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.q_proj",
+          "reference_factor_seed": 14488382077651265619,
+          "initialization_seed": 3260058172156156916,
+          "factor_spectrum_relative_errors": [
+            1.4193562947184546e-06,
+            9.007690096041188e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.v_proj",
+          "reference_factor_seed": 16730199593703054578,
+          "initialization_seed": 516215969936583643,
+          "factor_spectrum_relative_errors": [
+            7.466766760444443e-07,
+            8.453849886791431e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.q_proj",
+          "reference_factor_seed": 4561319239820882805,
+          "initialization_seed": 1865131911942022216,
+          "factor_spectrum_relative_errors": [
+            8.770268209445931e-07,
+            7.297304023268225e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.v_proj",
+          "reference_factor_seed": 8168199586716817292,
+          "initialization_seed": 481481550162369678,
+          "factor_spectrum_relative_errors": [
+            1.4263230241340352e-06,
+            9.968717904484947e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.q_proj",
+          "reference_factor_seed": 149180129262453185,
+          "initialization_seed": 17469652342550483795,
+          "factor_spectrum_relative_errors": [
+            4.6969057621026877e-07,
+            5.079231186755351e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.v_proj",
+          "reference_factor_seed": 12495241406338828333,
+          "initialization_seed": 5957897974671301247,
+          "factor_spectrum_relative_errors": [
+            1.6212474065468996e-06,
+            2.4335781745321583e-06
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.q_proj",
+          "reference_factor_seed": 4226183573152783298,
+          "initialization_seed": 11600162137320171333,
+          "factor_spectrum_relative_errors": [
+            1.190338707601768e-06,
+            1.617120574337605e-06
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.v_proj",
+          "reference_factor_seed": 12852481197109004176,
+          "initialization_seed": 5973343717345473126,
+          "factor_spectrum_relative_errors": [
+            7.453824082404026e-07,
+            8.940735938267608e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.q_proj",
+          "reference_factor_seed": 17956866513788112472,
+          "initialization_seed": 15327702257463855544,
+          "factor_spectrum_relative_errors": [
+            1.944615860338672e-06,
+            1.2470839010347845e-06
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.v_proj",
+          "reference_factor_seed": 794008578488725459,
+          "initialization_seed": 8760770470565071922,
+          "factor_spectrum_relative_errors": [
+            6.010633910591423e-07,
+            1.0720054888224695e-06
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.q_proj",
+          "reference_factor_seed": 10196619895742915525,
+          "initialization_seed": 12772722212441952349,
+          "factor_spectrum_relative_errors": [
+            1.8979551441589138e-06,
+            2.17870501728612e-06
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.v_proj",
+          "reference_factor_seed": 18397409311440704819,
+          "initialization_seed": 2049498367426819529,
+          "factor_spectrum_relative_errors": [
+            4.399779527375358e-07,
+            2.227368895546533e-06
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.q_proj",
+          "reference_factor_seed": 4060165045810680343,
+          "initialization_seed": 404337155980913309,
+          "factor_spectrum_relative_errors": [
+            1.7108523024944589e-06,
+            2.30255886890518e-06
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.v_proj",
+          "reference_factor_seed": 14454615526741506761,
+          "initialization_seed": 13904615493881546345,
+          "factor_spectrum_relative_errors": [
+            1.1631079814833356e-06,
+            1.2258492461114656e-06
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.q_proj",
+          "reference_factor_seed": 875307765800392523,
+          "initialization_seed": 8253223420074933573,
+          "factor_spectrum_relative_errors": [
+            1.4956150380385225e-06,
+            6.257341169657593e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.v_proj",
+          "reference_factor_seed": 14387251480378206212,
+          "initialization_seed": 6176768981749376974,
+          "factor_spectrum_relative_errors": [
+            1.1310654599583359e-06,
+            2.007732518904959e-06
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.q_proj",
+          "reference_factor_seed": 1677056466216572490,
+          "initialization_seed": 2366340121508936832,
+          "factor_spectrum_relative_errors": [
+            1.0984188065776834e-06,
+            1.0743015081970952e-06
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.v_proj",
+          "reference_factor_seed": 5712109284219290898,
+          "initialization_seed": 6505741234880549032,
+          "factor_spectrum_relative_errors": [
+            8.222787073464133e-07,
+            2.3062104901327984e-06
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.q_proj",
+          "reference_factor_seed": 255660294955141259,
+          "initialization_seed": 11185970282248976384,
+          "factor_spectrum_relative_errors": [
+            9.194056360684044e-07,
+            4.2010523770841246e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.v_proj",
+          "reference_factor_seed": 1583483807411396993,
+          "initialization_seed": 17512248070871246648,
+          "factor_spectrum_relative_errors": [
+            6.717598921568424e-07,
+            2.6792513381224126e-06
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.q_proj",
+          "reference_factor_seed": 11918564540883936728,
+          "initialization_seed": 2840393490376731329,
+          "factor_spectrum_relative_errors": [
+            7.428252501995303e-07,
+            9.913175063047674e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.v_proj",
+          "reference_factor_seed": 13849697367153143267,
+          "initialization_seed": 8052087823271403442,
+          "factor_spectrum_relative_errors": [
+            1.4664307173006819e-06,
+            1.258111637980619e-06
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.q_proj",
+          "reference_factor_seed": 14041028869093595126,
+          "initialization_seed": 2929957888651912583,
+          "factor_spectrum_relative_errors": [
+            5.089991645945702e-07,
+            5.930905331297254e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.v_proj",
+          "reference_factor_seed": 9517423219490705874,
+          "initialization_seed": 13388385267441958535,
+          "factor_spectrum_relative_errors": [
+            9.370178872813995e-07,
+            1.3521487289835932e-06
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.q_proj",
+          "reference_factor_seed": 12699485793366986954,
+          "initialization_seed": 12784884841833089415,
+          "factor_spectrum_relative_errors": [
+            1.1584388630581088e-06,
+            1.1465676834632177e-06
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.v_proj",
+          "reference_factor_seed": 10983380343418279574,
+          "initialization_seed": 17380508732041454339,
+          "factor_spectrum_relative_errors": [
+            3.4715867514023557e-07,
+            7.367004286606971e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.q_proj",
+          "reference_factor_seed": 10242765333482533751,
+          "initialization_seed": 16576371523850298515,
+          "factor_spectrum_relative_errors": [
+            1.3659355317940935e-06,
+            1.2166215128672775e-06
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.v_proj",
+          "reference_factor_seed": 2027755820735550837,
+          "initialization_seed": 14204444236357374759,
+          "factor_spectrum_relative_errors": [
+            1.110048856389767e-06,
+            1.4939581660655676e-06
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.q_proj",
+          "reference_factor_seed": 14969533496407318863,
+          "initialization_seed": 5241142361215045511,
+          "factor_spectrum_relative_errors": [
+            1.2339928616711404e-06,
+            1.1805190069935634e-06
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.v_proj",
+          "reference_factor_seed": 5820909847908238745,
+          "initialization_seed": 12248378152959323400,
+          "factor_spectrum_relative_errors": [
+            1.3272127716845716e-06,
+            1.5340868912971928e-06
+          ]
+        }
+      ],
+      "trainable_parameters": 1139712
+    }
+  },
+  "D-R": {
+    "passed": true,
+    "logits": {
+      "positions": 279,
+      "max_error": 0.0,
+      "relative_rms": 0.0,
+      "next_token_agreement": 1.0
+    },
+    "max_effective_weight_relative_error": 2.841026436328775e-08,
+    "audit": {
+      "condition": "D-R",
+      "backend": "peft",
+      "stream_version": "dora-streams-v1",
+      "seed_block": 0,
+      "layers": [
+        {
+          "name": "model.layers.0.self_attn.q_proj",
+          "reference_factor_seed": 14951198113637959414,
+          "initialization_seed": 18430430853280097008,
+          "factor_spectrum_relative_errors": [
+            9.324002547828059e-08,
+            3.281461431470234e-07
+          ]
+        },
+        {
+          "name": "model.layers.0.self_attn.v_proj",
+          "reference_factor_seed": 4412992464525775300,
+          "initialization_seed": 16608743830365132128,
+          "factor_spectrum_relative_errors": [
+            1.54369189431236e-07,
+            3.1499018859904027e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.q_proj",
+          "reference_factor_seed": 15190940565418351263,
+          "initialization_seed": 14919593302565879418,
+          "factor_spectrum_relative_errors": [
+            2.805033147978975e-07,
+            1.983458020049511e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.v_proj",
+          "reference_factor_seed": 13385993069639137595,
+          "initialization_seed": 14268218132525140589,
+          "factor_spectrum_relative_errors": [
+            1.535257183604699e-07,
+            2.3549772265596403e-07
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.q_proj",
+          "reference_factor_seed": 10287191619737569361,
+          "initialization_seed": 6707972025163292427,
+          "factor_spectrum_relative_errors": [
+            2.569300932009355e-07,
+            1.5001485564880568e-07
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.v_proj",
+          "reference_factor_seed": 8424945752274050415,
+          "initialization_seed": 11701574342445167691,
+          "factor_spectrum_relative_errors": [
+            1.5517858287239505e-07,
+            2.1502175684418035e-07
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.q_proj",
+          "reference_factor_seed": 7909111158297001860,
+          "initialization_seed": 16070249955871609487,
+          "factor_spectrum_relative_errors": [
+            2.9187074801484414e-07,
+            2.2428842783028813e-07
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.v_proj",
+          "reference_factor_seed": 14765548234538831093,
+          "initialization_seed": 5372372043019350505,
+          "factor_spectrum_relative_errors": [
+            2.2480016070858255e-07,
+            2.680571071778104e-07
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.q_proj",
+          "reference_factor_seed": 16563898016958943836,
+          "initialization_seed": 16877369503220579937,
+          "factor_spectrum_relative_errors": [
+            9.24889747011548e-08,
+            1.1426471502318236e-07
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.v_proj",
+          "reference_factor_seed": 6254071181726176640,
+          "initialization_seed": 218553535592171170,
+          "factor_spectrum_relative_errors": [
+            1.938668816592326e-07,
+            2.8486499559221556e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.q_proj",
+          "reference_factor_seed": 442364912167869624,
+          "initialization_seed": 14402146591412635936,
+          "factor_spectrum_relative_errors": [
+            2.975131678795151e-07,
+            1.36928036909012e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.v_proj",
+          "reference_factor_seed": 781037372852957017,
+          "initialization_seed": 11529519645831230689,
+          "factor_spectrum_relative_errors": [
+            2.918521886385861e-07,
+            1.168343857216314e-07
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.q_proj",
+          "reference_factor_seed": 7421620993856604749,
+          "initialization_seed": 13747749649866581399,
+          "factor_spectrum_relative_errors": [
+            1.9174760268469981e-07,
+            2.394926639226469e-07
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.v_proj",
+          "reference_factor_seed": 13746450614649291035,
+          "initialization_seed": 13017947143787337619,
+          "factor_spectrum_relative_errors": [
+            1.7011812758482847e-07,
+            1.9703345799371164e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.q_proj",
+          "reference_factor_seed": 7400118559267527543,
+          "initialization_seed": 8057243687915831856,
+          "factor_spectrum_relative_errors": [
+            1.624925971555058e-07,
+            2.855543357327406e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.v_proj",
+          "reference_factor_seed": 11390280115562697579,
+          "initialization_seed": 6263876472195035975,
+          "factor_spectrum_relative_errors": [
+            1.596708187889817e-07,
+            1.7246418337890645e-07
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.q_proj",
+          "reference_factor_seed": 5984750061815803918,
+          "initialization_seed": 11613364401322797197,
+          "factor_spectrum_relative_errors": [
+            1.7399092655523418e-07,
+            2.3405004867527168e-07
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.v_proj",
+          "reference_factor_seed": 4188073090451155666,
+          "initialization_seed": 8971192921965906675,
+          "factor_spectrum_relative_errors": [
+            1.507446683035596e-07,
+            2.9468282036759774e-07
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.q_proj",
+          "reference_factor_seed": 6630680283363394094,
+          "initialization_seed": 15320523114777950375,
+          "factor_spectrum_relative_errors": [
+            2.887349239699688e-07,
+            2.2267001043019263e-07
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.v_proj",
+          "reference_factor_seed": 11391825510180195689,
+          "initialization_seed": 16094982176249325248,
+          "factor_spectrum_relative_errors": [
+            2.47673938247317e-07,
+            2.491615020971949e-07
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.q_proj",
+          "reference_factor_seed": 15451435765444285706,
+          "initialization_seed": 8334703119009277926,
+          "factor_spectrum_relative_errors": [
+            1.9348634339166892e-07,
+            3.939748864922876e-07
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.v_proj",
+          "reference_factor_seed": 6441814540079459794,
+          "initialization_seed": 10713772855522361599,
+          "factor_spectrum_relative_errors": [
+            2.3147856609284645e-07,
+            2.2561738433068967e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.q_proj",
+          "reference_factor_seed": 14200836375945767072,
+          "initialization_seed": 6891736319227097434,
+          "factor_spectrum_relative_errors": [
+            2.0417122925664444e-07,
+            1.7239634075849608e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.v_proj",
+          "reference_factor_seed": 565626404181888028,
+          "initialization_seed": 8337318169474013417,
+          "factor_spectrum_relative_errors": [
+            2.8024913945046137e-07,
+            2.521500448438019e-07
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.q_proj",
+          "reference_factor_seed": 15827643601599953232,
+          "initialization_seed": 13463048881078002397,
+          "factor_spectrum_relative_errors": [
+            2.2965885193571012e-07,
+            2.333933792897369e-07
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.v_proj",
+          "reference_factor_seed": 17060130209424754435,
+          "initialization_seed": 17654339504477229048,
+          "factor_spectrum_relative_errors": [
+            2.7802570912172087e-07,
+            2.4120842567754153e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.q_proj",
+          "reference_factor_seed": 14488382077651265619,
+          "initialization_seed": 3260058172156156916,
+          "factor_spectrum_relative_errors": [
+            2.924104478552181e-07,
+            2.9425532943605504e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.v_proj",
+          "reference_factor_seed": 16730199593703054578,
+          "initialization_seed": 516215969936583643,
+          "factor_spectrum_relative_errors": [
+            2.724546277477202e-07,
+            2.0068519290816766e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.q_proj",
+          "reference_factor_seed": 4561319239820882805,
+          "initialization_seed": 1865131911942022216,
+          "factor_spectrum_relative_errors": [
+            1.5557904475826945e-07,
+            2.592984174043522e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.v_proj",
+          "reference_factor_seed": 8168199586716817292,
+          "initialization_seed": 481481550162369678,
+          "factor_spectrum_relative_errors": [
+            2.347703400573664e-07,
+            1.8587905969980056e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.q_proj",
+          "reference_factor_seed": 149180129262453185,
+          "initialization_seed": 17469652342550483795,
+          "factor_spectrum_relative_errors": [
+            2.8886947234241234e-07,
+            3.335577218877006e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.v_proj",
+          "reference_factor_seed": 12495241406338828333,
+          "initialization_seed": 5957897974671301247,
+          "factor_spectrum_relative_errors": [
+            2.2020886092377623e-07,
+            3.494679390314559e-07
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.q_proj",
+          "reference_factor_seed": 4226183573152783298,
+          "initialization_seed": 11600162137320171333,
+          "factor_spectrum_relative_errors": [
+            2.015487865492105e-07,
+            2.667867136096902e-07
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.v_proj",
+          "reference_factor_seed": 12852481197109004176,
+          "initialization_seed": 5973343717345473126,
+          "factor_spectrum_relative_errors": [
+            2.4023520950322563e-07,
+            1.9020586705664755e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.q_proj",
+          "reference_factor_seed": 17956866513788112472,
+          "initialization_seed": 15327702257463855544,
+          "factor_spectrum_relative_errors": [
+            1.1402554633832551e-07,
+            1.8974996862652915e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.v_proj",
+          "reference_factor_seed": 794008578488725459,
+          "initialization_seed": 8760770470565071922,
+          "factor_spectrum_relative_errors": [
+            3.1674377964918676e-07,
+            2.0630756125683547e-07
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.q_proj",
+          "reference_factor_seed": 10196619895742915525,
+          "initialization_seed": 12772722212441952349,
+          "factor_spectrum_relative_errors": [
+            2.000381442712751e-07,
+            2.8060594559065066e-07
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.v_proj",
+          "reference_factor_seed": 18397409311440704819,
+          "initialization_seed": 2049498367426819529,
+          "factor_spectrum_relative_errors": [
+            1.6364573696137086e-07,
+            2.0699729930129251e-07
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.q_proj",
+          "reference_factor_seed": 4060165045810680343,
+          "initialization_seed": 404337155980913309,
+          "factor_spectrum_relative_errors": [
+            2.4912532126109e-07,
+            2.4536757337045856e-07
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.v_proj",
+          "reference_factor_seed": 14454615526741506761,
+          "initialization_seed": 13904615493881546345,
+          "factor_spectrum_relative_errors": [
+            2.1830290108937334e-07,
+            2.479754357409547e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.q_proj",
+          "reference_factor_seed": 875307765800392523,
+          "initialization_seed": 8253223420074933573,
+          "factor_spectrum_relative_errors": [
+            1.0308458797680942e-07,
+            2.541181061133102e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.v_proj",
+          "reference_factor_seed": 14387251480378206212,
+          "initialization_seed": 6176768981749376974,
+          "factor_spectrum_relative_errors": [
+            2.3053496533975704e-07,
+            3.045242067400977e-07
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.q_proj",
+          "reference_factor_seed": 1677056466216572490,
+          "initialization_seed": 2366340121508936832,
+          "factor_spectrum_relative_errors": [
+            2.3925684899950284e-07,
+            2.3272617966085818e-07
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.v_proj",
+          "reference_factor_seed": 5712109284219290898,
+          "initialization_seed": 6505741234880549032,
+          "factor_spectrum_relative_errors": [
+            2.905313181145175e-07,
+            2.790129087770765e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.q_proj",
+          "reference_factor_seed": 255660294955141259,
+          "initialization_seed": 11185970282248976384,
+          "factor_spectrum_relative_errors": [
+            1.0536748362710568e-07,
+            2.888922381316661e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.v_proj",
+          "reference_factor_seed": 1583483807411396993,
+          "initialization_seed": 17512248070871246648,
+          "factor_spectrum_relative_errors": [
+            2.545820620980521e-07,
+            1.9222102309868205e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.q_proj",
+          "reference_factor_seed": 11918564540883936728,
+          "initialization_seed": 2840393490376731329,
+          "factor_spectrum_relative_errors": [
+            1.848198678544577e-07,
+            1.5799335528754455e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.v_proj",
+          "reference_factor_seed": 13849697367153143267,
+          "initialization_seed": 8052087823271403442,
+          "factor_spectrum_relative_errors": [
+            2.1147943130017666e-07,
+            2.699049446164281e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.q_proj",
+          "reference_factor_seed": 14041028869093595126,
+          "initialization_seed": 2929957888651912583,
+          "factor_spectrum_relative_errors": [
+            2.544995822972851e-07,
+            1.3889997774185758e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.v_proj",
+          "reference_factor_seed": 9517423219490705874,
+          "initialization_seed": 13388385267441958535,
+          "factor_spectrum_relative_errors": [
+            2.3152237815793342e-07,
+            1.6932561663907109e-07
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.q_proj",
+          "reference_factor_seed": 12699485793366986954,
+          "initialization_seed": 12784884841833089415,
+          "factor_spectrum_relative_errors": [
+            3.026661943295039e-07,
+            2.3646533975352213e-07
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.v_proj",
+          "reference_factor_seed": 10983380343418279574,
+          "initialization_seed": 17380508732041454339,
+          "factor_spectrum_relative_errors": [
+            1.6901064725516335e-07,
+            2.306864530510211e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.q_proj",
+          "reference_factor_seed": 10242765333482533751,
+          "initialization_seed": 16576371523850298515,
+          "factor_spectrum_relative_errors": [
+            3.1734793992654886e-07,
+            2.38705865740485e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.v_proj",
+          "reference_factor_seed": 2027755820735550837,
+          "initialization_seed": 14204444236357374759,
+          "factor_spectrum_relative_errors": [
+            2.3764725654018548e-07,
+            9.764704600456753e-08
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.q_proj",
+          "reference_factor_seed": 14969533496407318863,
+          "initialization_seed": 5241142361215045511,
+          "factor_spectrum_relative_errors": [
+            1.8957517511353217e-07,
+            2.1584085629910987e-07
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.v_proj",
+          "reference_factor_seed": 5820909847908238745,
+          "initialization_seed": 12248378152959323400,
+          "factor_spectrum_relative_errors": [
+            1.5067124081724614e-07,
+            2.3377883451303205e-07
+          ]
+        }
+      ],
+      "trainable_parameters": 1139712
+    }
+  },
+  "E-S": {
+    "passed": true,
+    "logits": {
+      "positions": 279,
+      "max_error": 0.0,
+      "relative_rms": 0.0,
+      "next_token_agreement": 1.0
+    },
+    "max_effective_weight_relative_error": 2.841026436328775e-08,
+    "audit": {
+      "condition": "E-S",
+      "backend": "peft",
+      "stream_version": "dora-streams-v1",
+      "seed_block": 0,
+      "layers": [
+        {
+          "name": "model.layers.0.self_attn.q_proj",
+          "reference_factor_seed": 14951198113637959414,
+          "initialization_seed": 18430430853280097008,
+          "factor_spectrum_relative_errors": [
+            3.327616582282644e-07,
+            4.3295312934787944e-07
+          ]
+        },
+        {
+          "name": "model.layers.0.self_attn.v_proj",
+          "reference_factor_seed": 4412992464525775300,
+          "initialization_seed": 16608743830365132128,
+          "factor_spectrum_relative_errors": [
+            1.4609202025894774e-06,
+            1.5856435311434325e-06
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.q_proj",
+          "reference_factor_seed": 15190940565418351263,
+          "initialization_seed": 14919593302565879418,
+          "factor_spectrum_relative_errors": [
+            7.19943329841044e-07,
+            9.527826705379994e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.v_proj",
+          "reference_factor_seed": 13385993069639137595,
+          "initialization_seed": 14268218132525140589,
+          "factor_spectrum_relative_errors": [
+            5.68374616705114e-07,
+            1.0305548130418174e-06
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.q_proj",
+          "reference_factor_seed": 10287191619737569361,
+          "initialization_seed": 6707972025163292427,
+          "factor_spectrum_relative_errors": [
+            1.9424846868787427e-06,
+            1.0866157253985875e-06
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.v_proj",
+          "reference_factor_seed": 8424945752274050415,
+          "initialization_seed": 11701574342445167691,
+          "factor_spectrum_relative_errors": [
+            1.1386345022401656e-06,
+            1.4809600088483421e-06
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.q_proj",
+          "reference_factor_seed": 7909111158297001860,
+          "initialization_seed": 16070249955871609487,
+          "factor_spectrum_relative_errors": [
+            1.2791433618986048e-06,
+            1.6215614095926867e-06
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.v_proj",
+          "reference_factor_seed": 14765548234538831093,
+          "initialization_seed": 5372372043019350505,
+          "factor_spectrum_relative_errors": [
+            1.0633546025928808e-06,
+            1.0282457196808537e-06
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.q_proj",
+          "reference_factor_seed": 16563898016958943836,
+          "initialization_seed": 16877369503220579937,
+          "factor_spectrum_relative_errors": [
+            8.324007580995385e-07,
+            1.0687432450140477e-06
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.v_proj",
+          "reference_factor_seed": 6254071181726176640,
+          "initialization_seed": 218553535592171170,
+          "factor_spectrum_relative_errors": [
+            1.4671601320515038e-06,
+            2.272350911880494e-06
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.q_proj",
+          "reference_factor_seed": 442364912167869624,
+          "initialization_seed": 14402146591412635936,
+          "factor_spectrum_relative_errors": [
+            1.1272051096966607e-06,
+            6.520193664982799e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.v_proj",
+          "reference_factor_seed": 781037372852957017,
+          "initialization_seed": 11529519645831230689,
+          "factor_spectrum_relative_errors": [
+            2.054026936093578e-06,
+            2.557365633037989e-06
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.q_proj",
+          "reference_factor_seed": 7421620993856604749,
+          "initialization_seed": 13747749649866581399,
+          "factor_spectrum_relative_errors": [
+            3.031067990377778e-06,
+            1.984934897336643e-06
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.v_proj",
+          "reference_factor_seed": 13746450614649291035,
+          "initialization_seed": 13017947143787337619,
+          "factor_spectrum_relative_errors": [
+            9.134133733823546e-07,
+            8.010148917492188e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.q_proj",
+          "reference_factor_seed": 7400118559267527543,
+          "initialization_seed": 8057243687915831856,
+          "factor_spectrum_relative_errors": [
+            8.081502187451406e-07,
+            1.451907792215934e-06
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.v_proj",
+          "reference_factor_seed": 11390280115562697579,
+          "initialization_seed": 6263876472195035975,
+          "factor_spectrum_relative_errors": [
+            1.5340498293880955e-06,
+            1.147089051301009e-06
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.q_proj",
+          "reference_factor_seed": 5984750061815803918,
+          "initialization_seed": 11613364401322797197,
+          "factor_spectrum_relative_errors": [
+            3.0563594464183552e-06,
+            1.7824720544012962e-06
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.v_proj",
+          "reference_factor_seed": 4188073090451155666,
+          "initialization_seed": 8971192921965906675,
+          "factor_spectrum_relative_errors": [
+            5.283748691908841e-07,
+            1.5090608940226957e-06
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.q_proj",
+          "reference_factor_seed": 6630680283363394094,
+          "initialization_seed": 15320523114777950375,
+          "factor_spectrum_relative_errors": [
+            2.4491014301020186e-06,
+            1.1825337651316659e-06
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.v_proj",
+          "reference_factor_seed": 11391825510180195689,
+          "initialization_seed": 16094982176249325248,
+          "factor_spectrum_relative_errors": [
+            1.0426717835798627e-06,
+            1.0433802799525438e-06
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.q_proj",
+          "reference_factor_seed": 15451435765444285706,
+          "initialization_seed": 8334703119009277926,
+          "factor_spectrum_relative_errors": [
+            2.9017880933679407e-06,
+            1.3840501651429804e-06
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.v_proj",
+          "reference_factor_seed": 6441814540079459794,
+          "initialization_seed": 10713772855522361599,
+          "factor_spectrum_relative_errors": [
+            9.374167575515457e-07,
+            9.71566691987391e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.q_proj",
+          "reference_factor_seed": 14200836375945767072,
+          "initialization_seed": 6891736319227097434,
+          "factor_spectrum_relative_errors": [
+            9.415929298484116e-07,
+            3.1616036721970886e-06
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.v_proj",
+          "reference_factor_seed": 565626404181888028,
+          "initialization_seed": 8337318169474013417,
+          "factor_spectrum_relative_errors": [
+            1.1554967613847111e-06,
+            1.0719649026214029e-06
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.q_proj",
+          "reference_factor_seed": 15827643601599953232,
+          "initialization_seed": 13463048881078002397,
+          "factor_spectrum_relative_errors": [
+            1.9592296212067595e-06,
+            1.293309992433933e-06
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.v_proj",
+          "reference_factor_seed": 17060130209424754435,
+          "initialization_seed": 17654339504477229048,
+          "factor_spectrum_relative_errors": [
+            1.0533776730881073e-06,
+            2.0416389361344045e-06
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.q_proj",
+          "reference_factor_seed": 14488382077651265619,
+          "initialization_seed": 3260058172156156916,
+          "factor_spectrum_relative_errors": [
+            1.4193562947184546e-06,
+            9.007690096041188e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.v_proj",
+          "reference_factor_seed": 16730199593703054578,
+          "initialization_seed": 516215969936583643,
+          "factor_spectrum_relative_errors": [
+            7.466766760444443e-07,
+            8.453849886791431e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.q_proj",
+          "reference_factor_seed": 4561319239820882805,
+          "initialization_seed": 1865131911942022216,
+          "factor_spectrum_relative_errors": [
+            8.770268209445931e-07,
+            7.297304023268225e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.v_proj",
+          "reference_factor_seed": 8168199586716817292,
+          "initialization_seed": 481481550162369678,
+          "factor_spectrum_relative_errors": [
+            1.4263230241340352e-06,
+            9.968717904484947e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.q_proj",
+          "reference_factor_seed": 149180129262453185,
+          "initialization_seed": 17469652342550483795,
+          "factor_spectrum_relative_errors": [
+            4.6969057621026877e-07,
+            5.079231186755351e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.v_proj",
+          "reference_factor_seed": 12495241406338828333,
+          "initialization_seed": 5957897974671301247,
+          "factor_spectrum_relative_errors": [
+            1.6212474065468996e-06,
+            2.4335781745321583e-06
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.q_proj",
+          "reference_factor_seed": 4226183573152783298,
+          "initialization_seed": 11600162137320171333,
+          "factor_spectrum_relative_errors": [
+            1.190338707601768e-06,
+            1.617120574337605e-06
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.v_proj",
+          "reference_factor_seed": 12852481197109004176,
+          "initialization_seed": 5973343717345473126,
+          "factor_spectrum_relative_errors": [
+            7.453824082404026e-07,
+            8.940735938267608e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.q_proj",
+          "reference_factor_seed": 17956866513788112472,
+          "initialization_seed": 15327702257463855544,
+          "factor_spectrum_relative_errors": [
+            1.944615860338672e-06,
+            1.2470839010347845e-06
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.v_proj",
+          "reference_factor_seed": 794008578488725459,
+          "initialization_seed": 8760770470565071922,
+          "factor_spectrum_relative_errors": [
+            6.010633910591423e-07,
+            1.0720054888224695e-06
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.q_proj",
+          "reference_factor_seed": 10196619895742915525,
+          "initialization_seed": 12772722212441952349,
+          "factor_spectrum_relative_errors": [
+            1.8979551441589138e-06,
+            2.17870501728612e-06
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.v_proj",
+          "reference_factor_seed": 18397409311440704819,
+          "initialization_seed": 2049498367426819529,
+          "factor_spectrum_relative_errors": [
+            4.399779527375358e-07,
+            2.227368895546533e-06
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.q_proj",
+          "reference_factor_seed": 4060165045810680343,
+          "initialization_seed": 404337155980913309,
+          "factor_spectrum_relative_errors": [
+            1.7108523024944589e-06,
+            2.30255886890518e-06
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.v_proj",
+          "reference_factor_seed": 14454615526741506761,
+          "initialization_seed": 13904615493881546345,
+          "factor_spectrum_relative_errors": [
+            1.1631079814833356e-06,
+            1.2258492461114656e-06
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.q_proj",
+          "reference_factor_seed": 875307765800392523,
+          "initialization_seed": 8253223420074933573,
+          "factor_spectrum_relative_errors": [
+            1.4956150380385225e-06,
+            6.257341169657593e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.v_proj",
+          "reference_factor_seed": 14387251480378206212,
+          "initialization_seed": 6176768981749376974,
+          "factor_spectrum_relative_errors": [
+            1.1310654599583359e-06,
+            2.007732518904959e-06
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.q_proj",
+          "reference_factor_seed": 1677056466216572490,
+          "initialization_seed": 2366340121508936832,
+          "factor_spectrum_relative_errors": [
+            1.0984188065776834e-06,
+            1.0743015081970952e-06
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.v_proj",
+          "reference_factor_seed": 5712109284219290898,
+          "initialization_seed": 6505741234880549032,
+          "factor_spectrum_relative_errors": [
+            8.222787073464133e-07,
+            2.3062104901327984e-06
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.q_proj",
+          "reference_factor_seed": 255660294955141259,
+          "initialization_seed": 11185970282248976384,
+          "factor_spectrum_relative_errors": [
+            9.194056360684044e-07,
+            4.2010523770841246e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.v_proj",
+          "reference_factor_seed": 1583483807411396993,
+          "initialization_seed": 17512248070871246648,
+          "factor_spectrum_relative_errors": [
+            6.717598921568424e-07,
+            2.6792513381224126e-06
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.q_proj",
+          "reference_factor_seed": 11918564540883936728,
+          "initialization_seed": 2840393490376731329,
+          "factor_spectrum_relative_errors": [
+            7.428252501995303e-07,
+            9.913175063047674e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.v_proj",
+          "reference_factor_seed": 13849697367153143267,
+          "initialization_seed": 8052087823271403442,
+          "factor_spectrum_relative_errors": [
+            1.4664307173006819e-06,
+            1.258111637980619e-06
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.q_proj",
+          "reference_factor_seed": 14041028869093595126,
+          "initialization_seed": 2929957888651912583,
+          "factor_spectrum_relative_errors": [
+            5.089991645945702e-07,
+            5.930905331297254e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.v_proj",
+          "reference_factor_seed": 9517423219490705874,
+          "initialization_seed": 13388385267441958535,
+          "factor_spectrum_relative_errors": [
+            9.370178872813995e-07,
+            1.3521487289835932e-06
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.q_proj",
+          "reference_factor_seed": 12699485793366986954,
+          "initialization_seed": 12784884841833089415,
+          "factor_spectrum_relative_errors": [
+            1.1584388630581088e-06,
+            1.1465676834632177e-06
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.v_proj",
+          "reference_factor_seed": 10983380343418279574,
+          "initialization_seed": 17380508732041454339,
+          "factor_spectrum_relative_errors": [
+            3.4715867514023557e-07,
+            7.367004286606971e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.q_proj",
+          "reference_factor_seed": 10242765333482533751,
+          "initialization_seed": 16576371523850298515,
+          "factor_spectrum_relative_errors": [
+            1.3659355317940935e-06,
+            1.2166215128672775e-06
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.v_proj",
+          "reference_factor_seed": 2027755820735550837,
+          "initialization_seed": 14204444236357374759,
+          "factor_spectrum_relative_errors": [
+            1.110048856389767e-06,
+            1.4939581660655676e-06
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.q_proj",
+          "reference_factor_seed": 14969533496407318863,
+          "initialization_seed": 5241142361215045511,
+          "factor_spectrum_relative_errors": [
+            1.2339928616711404e-06,
+            1.1805190069935634e-06
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.v_proj",
+          "reference_factor_seed": 5820909847908238745,
+          "initialization_seed": 12248378152959323400,
+          "factor_spectrum_relative_errors": [
+            1.3272127716845716e-06,
+            1.5340868912971928e-06
+          ]
+        }
+      ],
+      "trainable_parameters": 1139712
+    }
+  },
+  "E-R": {
+    "passed": true,
+    "logits": {
+      "positions": 279,
+      "max_error": 0.0,
+      "relative_rms": 0.0,
+      "next_token_agreement": 1.0
+    },
+    "max_effective_weight_relative_error": 2.841026436328775e-08,
+    "audit": {
+      "condition": "E-R",
+      "backend": "peft",
+      "stream_version": "dora-streams-v1",
+      "seed_block": 0,
+      "layers": [
+        {
+          "name": "model.layers.0.self_attn.q_proj",
+          "reference_factor_seed": 14951198113637959414,
+          "initialization_seed": 18430430853280097008,
+          "factor_spectrum_relative_errors": [
+            9.324002547828059e-08,
+            3.281461431470234e-07
+          ]
+        },
+        {
+          "name": "model.layers.0.self_attn.v_proj",
+          "reference_factor_seed": 4412992464525775300,
+          "initialization_seed": 16608743830365132128,
+          "factor_spectrum_relative_errors": [
+            1.54369189431236e-07,
+            3.1499018859904027e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.q_proj",
+          "reference_factor_seed": 15190940565418351263,
+          "initialization_seed": 14919593302565879418,
+          "factor_spectrum_relative_errors": [
+            2.805033147978975e-07,
+            1.983458020049511e-07
+          ]
+        },
+        {
+          "name": "model.layers.1.self_attn.v_proj",
+          "reference_factor_seed": 13385993069639137595,
+          "initialization_seed": 14268218132525140589,
+          "factor_spectrum_relative_errors": [
+            1.535257183604699e-07,
+            2.3549772265596403e-07
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.q_proj",
+          "reference_factor_seed": 10287191619737569361,
+          "initialization_seed": 6707972025163292427,
+          "factor_spectrum_relative_errors": [
+            2.569300932009355e-07,
+            1.5001485564880568e-07
+          ]
+        },
+        {
+          "name": "model.layers.2.self_attn.v_proj",
+          "reference_factor_seed": 8424945752274050415,
+          "initialization_seed": 11701574342445167691,
+          "factor_spectrum_relative_errors": [
+            1.5517858287239505e-07,
+            2.1502175684418035e-07
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.q_proj",
+          "reference_factor_seed": 7909111158297001860,
+          "initialization_seed": 16070249955871609487,
+          "factor_spectrum_relative_errors": [
+            2.9187074801484414e-07,
+            2.2428842783028813e-07
+          ]
+        },
+        {
+          "name": "model.layers.3.self_attn.v_proj",
+          "reference_factor_seed": 14765548234538831093,
+          "initialization_seed": 5372372043019350505,
+          "factor_spectrum_relative_errors": [
+            2.2480016070858255e-07,
+            2.680571071778104e-07
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.q_proj",
+          "reference_factor_seed": 16563898016958943836,
+          "initialization_seed": 16877369503220579937,
+          "factor_spectrum_relative_errors": [
+            9.24889747011548e-08,
+            1.1426471502318236e-07
+          ]
+        },
+        {
+          "name": "model.layers.4.self_attn.v_proj",
+          "reference_factor_seed": 6254071181726176640,
+          "initialization_seed": 218553535592171170,
+          "factor_spectrum_relative_errors": [
+            1.938668816592326e-07,
+            2.8486499559221556e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.q_proj",
+          "reference_factor_seed": 442364912167869624,
+          "initialization_seed": 14402146591412635936,
+          "factor_spectrum_relative_errors": [
+            2.975131678795151e-07,
+            1.36928036909012e-07
+          ]
+        },
+        {
+          "name": "model.layers.5.self_attn.v_proj",
+          "reference_factor_seed": 781037372852957017,
+          "initialization_seed": 11529519645831230689,
+          "factor_spectrum_relative_errors": [
+            2.918521886385861e-07,
+            1.168343857216314e-07
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.q_proj",
+          "reference_factor_seed": 7421620993856604749,
+          "initialization_seed": 13747749649866581399,
+          "factor_spectrum_relative_errors": [
+            1.9174760268469981e-07,
+            2.394926639226469e-07
+          ]
+        },
+        {
+          "name": "model.layers.6.self_attn.v_proj",
+          "reference_factor_seed": 13746450614649291035,
+          "initialization_seed": 13017947143787337619,
+          "factor_spectrum_relative_errors": [
+            1.7011812758482847e-07,
+            1.9703345799371164e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.q_proj",
+          "reference_factor_seed": 7400118559267527543,
+          "initialization_seed": 8057243687915831856,
+          "factor_spectrum_relative_errors": [
+            1.624925971555058e-07,
+            2.855543357327406e-07
+          ]
+        },
+        {
+          "name": "model.layers.7.self_attn.v_proj",
+          "reference_factor_seed": 11390280115562697579,
+          "initialization_seed": 6263876472195035975,
+          "factor_spectrum_relative_errors": [
+            1.596708187889817e-07,
+            1.7246418337890645e-07
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.q_proj",
+          "reference_factor_seed": 5984750061815803918,
+          "initialization_seed": 11613364401322797197,
+          "factor_spectrum_relative_errors": [
+            1.7399092655523418e-07,
+            2.3405004867527168e-07
+          ]
+        },
+        {
+          "name": "model.layers.8.self_attn.v_proj",
+          "reference_factor_seed": 4188073090451155666,
+          "initialization_seed": 8971192921965906675,
+          "factor_spectrum_relative_errors": [
+            1.507446683035596e-07,
+            2.9468282036759774e-07
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.q_proj",
+          "reference_factor_seed": 6630680283363394094,
+          "initialization_seed": 15320523114777950375,
+          "factor_spectrum_relative_errors": [
+            2.887349239699688e-07,
+            2.2267001043019263e-07
+          ]
+        },
+        {
+          "name": "model.layers.9.self_attn.v_proj",
+          "reference_factor_seed": 11391825510180195689,
+          "initialization_seed": 16094982176249325248,
+          "factor_spectrum_relative_errors": [
+            2.47673938247317e-07,
+            2.491615020971949e-07
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.q_proj",
+          "reference_factor_seed": 15451435765444285706,
+          "initialization_seed": 8334703119009277926,
+          "factor_spectrum_relative_errors": [
+            1.9348634339166892e-07,
+            3.939748864922876e-07
+          ]
+        },
+        {
+          "name": "model.layers.10.self_attn.v_proj",
+          "reference_factor_seed": 6441814540079459794,
+          "initialization_seed": 10713772855522361599,
+          "factor_spectrum_relative_errors": [
+            2.3147856609284645e-07,
+            2.2561738433068967e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.q_proj",
+          "reference_factor_seed": 14200836375945767072,
+          "initialization_seed": 6891736319227097434,
+          "factor_spectrum_relative_errors": [
+            2.0417122925664444e-07,
+            1.7239634075849608e-07
+          ]
+        },
+        {
+          "name": "model.layers.11.self_attn.v_proj",
+          "reference_factor_seed": 565626404181888028,
+          "initialization_seed": 8337318169474013417,
+          "factor_spectrum_relative_errors": [
+            2.8024913945046137e-07,
+            2.521500448438019e-07
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.q_proj",
+          "reference_factor_seed": 15827643601599953232,
+          "initialization_seed": 13463048881078002397,
+          "factor_spectrum_relative_errors": [
+            2.2965885193571012e-07,
+            2.333933792897369e-07
+          ]
+        },
+        {
+          "name": "model.layers.12.self_attn.v_proj",
+          "reference_factor_seed": 17060130209424754435,
+          "initialization_seed": 17654339504477229048,
+          "factor_spectrum_relative_errors": [
+            2.7802570912172087e-07,
+            2.4120842567754153e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.q_proj",
+          "reference_factor_seed": 14488382077651265619,
+          "initialization_seed": 3260058172156156916,
+          "factor_spectrum_relative_errors": [
+            2.924104478552181e-07,
+            2.9425532943605504e-07
+          ]
+        },
+        {
+          "name": "model.layers.13.self_attn.v_proj",
+          "reference_factor_seed": 16730199593703054578,
+          "initialization_seed": 516215969936583643,
+          "factor_spectrum_relative_errors": [
+            2.724546277477202e-07,
+            2.0068519290816766e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.q_proj",
+          "reference_factor_seed": 4561319239820882805,
+          "initialization_seed": 1865131911942022216,
+          "factor_spectrum_relative_errors": [
+            1.5557904475826945e-07,
+            2.592984174043522e-07
+          ]
+        },
+        {
+          "name": "model.layers.14.self_attn.v_proj",
+          "reference_factor_seed": 8168199586716817292,
+          "initialization_seed": 481481550162369678,
+          "factor_spectrum_relative_errors": [
+            2.347703400573664e-07,
+            1.8587905969980056e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.q_proj",
+          "reference_factor_seed": 149180129262453185,
+          "initialization_seed": 17469652342550483795,
+          "factor_spectrum_relative_errors": [
+            2.8886947234241234e-07,
+            3.335577218877006e-07
+          ]
+        },
+        {
+          "name": "model.layers.15.self_attn.v_proj",
+          "reference_factor_seed": 12495241406338828333,
+          "initialization_seed": 5957897974671301247,
+          "factor_spectrum_relative_errors": [
+            2.2020886092377623e-07,
+            3.494679390314559e-07
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.q_proj",
+          "reference_factor_seed": 4226183573152783298,
+          "initialization_seed": 11600162137320171333,
+          "factor_spectrum_relative_errors": [
+            2.015487865492105e-07,
+            2.667867136096902e-07
+          ]
+        },
+        {
+          "name": "model.layers.16.self_attn.v_proj",
+          "reference_factor_seed": 12852481197109004176,
+          "initialization_seed": 5973343717345473126,
+          "factor_spectrum_relative_errors": [
+            2.4023520950322563e-07,
+            1.9020586705664755e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.q_proj",
+          "reference_factor_seed": 17956866513788112472,
+          "initialization_seed": 15327702257463855544,
+          "factor_spectrum_relative_errors": [
+            1.1402554633832551e-07,
+            1.8974996862652915e-07
+          ]
+        },
+        {
+          "name": "model.layers.17.self_attn.v_proj",
+          "reference_factor_seed": 794008578488725459,
+          "initialization_seed": 8760770470565071922,
+          "factor_spectrum_relative_errors": [
+            3.1674377964918676e-07,
+            2.0630756125683547e-07
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.q_proj",
+          "reference_factor_seed": 10196619895742915525,
+          "initialization_seed": 12772722212441952349,
+          "factor_spectrum_relative_errors": [
+            2.000381442712751e-07,
+            2.8060594559065066e-07
+          ]
+        },
+        {
+          "name": "model.layers.18.self_attn.v_proj",
+          "reference_factor_seed": 18397409311440704819,
+          "initialization_seed": 2049498367426819529,
+          "factor_spectrum_relative_errors": [
+            1.6364573696137086e-07,
+            2.0699729930129251e-07
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.q_proj",
+          "reference_factor_seed": 4060165045810680343,
+          "initialization_seed": 404337155980913309,
+          "factor_spectrum_relative_errors": [
+            2.4912532126109e-07,
+            2.4536757337045856e-07
+          ]
+        },
+        {
+          "name": "model.layers.19.self_attn.v_proj",
+          "reference_factor_seed": 14454615526741506761,
+          "initialization_seed": 13904615493881546345,
+          "factor_spectrum_relative_errors": [
+            2.1830290108937334e-07,
+            2.479754357409547e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.q_proj",
+          "reference_factor_seed": 875307765800392523,
+          "initialization_seed": 8253223420074933573,
+          "factor_spectrum_relative_errors": [
+            1.0308458797680942e-07,
+            2.541181061133102e-07
+          ]
+        },
+        {
+          "name": "model.layers.20.self_attn.v_proj",
+          "reference_factor_seed": 14387251480378206212,
+          "initialization_seed": 6176768981749376974,
+          "factor_spectrum_relative_errors": [
+            2.3053496533975704e-07,
+            3.045242067400977e-07
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.q_proj",
+          "reference_factor_seed": 1677056466216572490,
+          "initialization_seed": 2366340121508936832,
+          "factor_spectrum_relative_errors": [
+            2.3925684899950284e-07,
+            2.3272617966085818e-07
+          ]
+        },
+        {
+          "name": "model.layers.21.self_attn.v_proj",
+          "reference_factor_seed": 5712109284219290898,
+          "initialization_seed": 6505741234880549032,
+          "factor_spectrum_relative_errors": [
+            2.905313181145175e-07,
+            2.790129087770765e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.q_proj",
+          "reference_factor_seed": 255660294955141259,
+          "initialization_seed": 11185970282248976384,
+          "factor_spectrum_relative_errors": [
+            1.0536748362710568e-07,
+            2.888922381316661e-07
+          ]
+        },
+        {
+          "name": "model.layers.22.self_attn.v_proj",
+          "reference_factor_seed": 1583483807411396993,
+          "initialization_seed": 17512248070871246648,
+          "factor_spectrum_relative_errors": [
+            2.545820620980521e-07,
+            1.9222102309868205e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.q_proj",
+          "reference_factor_seed": 11918564540883936728,
+          "initialization_seed": 2840393490376731329,
+          "factor_spectrum_relative_errors": [
+            1.848198678544577e-07,
+            1.5799335528754455e-07
+          ]
+        },
+        {
+          "name": "model.layers.23.self_attn.v_proj",
+          "reference_factor_seed": 13849697367153143267,
+          "initialization_seed": 8052087823271403442,
+          "factor_spectrum_relative_errors": [
+            2.1147943130017666e-07,
+            2.699049446164281e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.q_proj",
+          "reference_factor_seed": 14041028869093595126,
+          "initialization_seed": 2929957888651912583,
+          "factor_spectrum_relative_errors": [
+            2.544995822972851e-07,
+            1.3889997774185758e-07
+          ]
+        },
+        {
+          "name": "model.layers.24.self_attn.v_proj",
+          "reference_factor_seed": 9517423219490705874,
+          "initialization_seed": 13388385267441958535,
+          "factor_spectrum_relative_errors": [
+            2.3152237815793342e-07,
+            1.6932561663907109e-07
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.q_proj",
+          "reference_factor_seed": 12699485793366986954,
+          "initialization_seed": 12784884841833089415,
+          "factor_spectrum_relative_errors": [
+            3.026661943295039e-07,
+            2.3646533975352213e-07
+          ]
+        },
+        {
+          "name": "model.layers.25.self_attn.v_proj",
+          "reference_factor_seed": 10983380343418279574,
+          "initialization_seed": 17380508732041454339,
+          "factor_spectrum_relative_errors": [
+            1.6901064725516335e-07,
+            2.306864530510211e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.q_proj",
+          "reference_factor_seed": 10242765333482533751,
+          "initialization_seed": 16576371523850298515,
+          "factor_spectrum_relative_errors": [
+            3.1734793992654886e-07,
+            2.38705865740485e-07
+          ]
+        },
+        {
+          "name": "model.layers.26.self_attn.v_proj",
+          "reference_factor_seed": 2027755820735550837,
+          "initialization_seed": 14204444236357374759,
+          "factor_spectrum_relative_errors": [
+            2.3764725654018548e-07,
+            9.764704600456753e-08
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.q_proj",
+          "reference_factor_seed": 14969533496407318863,
+          "initialization_seed": 5241142361215045511,
+          "factor_spectrum_relative_errors": [
+            1.8957517511353217e-07,
+            2.1584085629910987e-07
+          ]
+        },
+        {
+          "name": "model.layers.27.self_attn.v_proj",
+          "reference_factor_seed": 5820909847908238745,
+          "initialization_seed": 12248378152959323400,
+          "factor_spectrum_relative_errors": [
+            1.5067124081724614e-07,
+            2.3377883451303205e-07
+          ]
+        }
+      ],
+      "trainable_parameters": 1139712
+    }
+  },
+  "L0": {
+    "passed": true,
+    "logits": {
+      "positions": 279,
+      "max_error": 0.0,
+      "relative_rms": 0.0,
+      "next_token_agreement": 1.0
+    },
+    "max_effective_weight_relative_error": 0.0,
+    "audit": {
+      "condition": "L0",
+      "backend": "peft",
+      "stream_version": "dora-streams-v1",
+      "seed_block": 0,
+      "layers": [
+        {
+          "name": "model.layers.0.self_attn.q_proj",
+          "reference_factor_seed": 14951198113637959414
+        },
+        {
+          "name": "model.layers.0.self_attn.v_proj",
+          "reference_factor_seed": 4412992464525775300
+        },
+        {
+          "name": "model.layers.1.self_attn.q_proj",
+          "reference_factor_seed": 15190940565418351263
+        },
+        {
+          "name": "model.layers.1.self_attn.v_proj",
+          "reference_factor_seed": 13385993069639137595
+        },
+        {
+          "name": "model.layers.2.self_attn.q_proj",
+          "reference_factor_seed": 10287191619737569361
+        },
+        {
+          "name": "model.layers.2.self_attn.v_proj",
+          "reference_factor_seed": 8424945752274050415
+        },
+        {
+          "name": "model.layers.3.self_attn.q_proj",
+          "reference_factor_seed": 7909111158297001860
+        },
+        {
+          "name": "model.layers.3.self_attn.v_proj",
+          "reference_factor_seed": 14765548234538831093
+        },
+        {
+          "name": "model.layers.4.self_attn.q_proj",
+          "reference_factor_seed": 16563898016958943836
+        },
+        {
+          "name": "model.layers.4.self_attn.v_proj",
+          "reference_factor_seed": 6254071181726176640
+        },
+        {
+          "name": "model.layers.5.self_attn.q_proj",
+          "reference_factor_seed": 442364912167869624
+        },
+        {
+          "name": "model.layers.5.self_attn.v_proj",
+          "reference_factor_seed": 781037372852957017
+        },
+        {
+          "name": "model.layers.6.self_attn.q_proj",
+          "reference_factor_seed": 7421620993856604749
+        },
+        {
+          "name": "model.layers.6.self_attn.v_proj",
+          "reference_factor_seed": 13746450614649291035
+        },
+        {
+          "name": "model.layers.7.self_attn.q_proj",
+          "reference_factor_seed": 7400118559267527543
+        },
+        {
+          "name": "model.layers.7.self_attn.v_proj",
+          "reference_factor_seed": 11390280115562697579
+        },
+        {
+          "name": "model.layers.8.self_attn.q_proj",
+          "reference_factor_seed": 5984750061815803918
+        },
+        {
+          "name": "model.layers.8.self_attn.v_proj",
+          "reference_factor_seed": 4188073090451155666
+        },
+        {
+          "name": "model.layers.9.self_attn.q_proj",
+          "reference_factor_seed": 6630680283363394094
+        },
+        {
+          "name": "model.layers.9.self_attn.v_proj",
+          "reference_factor_seed": 11391825510180195689
+        },
+        {
+          "name": "model.layers.10.self_attn.q_proj",
+          "reference_factor_seed": 15451435765444285706
+        },
+        {
+          "name": "model.layers.10.self_attn.v_proj",
+          "reference_factor_seed": 6441814540079459794
+        },
+        {
+          "name": "model.layers.11.self_attn.q_proj",
+          "reference_factor_seed": 14200836375945767072
+        },
+        {
+          "name": "model.layers.11.self_attn.v_proj",
+          "reference_factor_seed": 565626404181888028
+        },
+        {
+          "name": "model.layers.12.self_attn.q_proj",
+          "reference_factor_seed": 15827643601599953232
+        },
+        {
+          "name": "model.layers.12.self_attn.v_proj",
+          "reference_factor_seed": 17060130209424754435
+        },
+        {
+          "name": "model.layers.13.self_attn.q_proj",
+          "reference_factor_seed": 14488382077651265619
+        },
+        {
+          "name": "model.layers.13.self_attn.v_proj",
+          "reference_factor_seed": 16730199593703054578
+        },
+        {
+          "name": "model.layers.14.self_attn.q_proj",
+          "reference_factor_seed": 4561319239820882805
+        },
+        {
+          "name": "model.layers.14.self_attn.v_proj",
+          "reference_factor_seed": 8168199586716817292
+        },
+        {
+          "name": "model.layers.15.self_attn.q_proj",
+          "reference_factor_seed": 149180129262453185
+        },
+        {
+          "name": "model.layers.15.self_attn.v_proj",
+          "reference_factor_seed": 12495241406338828333
+        },
+        {
+          "name": "model.layers.16.self_attn.q_proj",
+          "reference_factor_seed": 4226183573152783298
+        },
+        {
+          "name": "model.layers.16.self_attn.v_proj",
+          "reference_factor_seed": 12852481197109004176
+        },
+        {
+          "name": "model.layers.17.self_attn.q_proj",
+          "reference_factor_seed": 17956866513788112472
+        },
+        {
+          "name": "model.layers.17.self_attn.v_proj",
+          "reference_factor_seed": 794008578488725459
+        },
+        {
+          "name": "model.layers.18.self_attn.q_proj",
+          "reference_factor_seed": 10196619895742915525
+        },
+        {
+          "name": "model.layers.18.self_attn.v_proj",
+          "reference_factor_seed": 18397409311440704819
+        },
+        {
+          "name": "model.layers.19.self_attn.q_proj",
+          "reference_factor_seed": 4060165045810680343
+        },
+        {
+          "name": "model.layers.19.self_attn.v_proj",
+          "reference_factor_seed": 14454615526741506761
+        },
+        {
+          "name": "model.layers.20.self_attn.q_proj",
+          "reference_factor_seed": 875307765800392523
+        },
+        {
+          "name": "model.layers.20.self_attn.v_proj",
+          "reference_factor_seed": 14387251480378206212
+        },
+        {
+          "name": "model.layers.21.self_attn.q_proj",
+          "reference_factor_seed": 1677056466216572490
+        },
+        {
+          "name": "model.layers.21.self_attn.v_proj",
+          "reference_factor_seed": 5712109284219290898
+        },
+        {
+          "name": "model.layers.22.self_attn.q_proj",
+          "reference_factor_seed": 255660294955141259
+        },
+        {
+          "name": "model.layers.22.self_attn.v_proj",
+          "reference_factor_seed": 1583483807411396993
+        },
+        {
+          "name": "model.layers.23.self_attn.q_proj",
+          "reference_factor_seed": 11918564540883936728
+        },
+        {
+          "name": "model.layers.23.self_attn.v_proj",
+          "reference_factor_seed": 13849697367153143267
+        },
+        {
+          "name": "model.layers.24.self_attn.q_proj",
+          "reference_factor_seed": 14041028869093595126
+        },
+        {
+          "name": "model.layers.24.self_attn.v_proj",
+          "reference_factor_seed": 9517423219490705874
+        },
+        {
+          "name": "model.layers.25.self_attn.q_proj",
+          "reference_factor_seed": 12699485793366986954
+        },
+        {
+          "name": "model.layers.25.self_attn.v_proj",
+          "reference_factor_seed": 10983380343418279574
+        },
+        {
+          "name": "model.layers.26.self_attn.q_proj",
+          "reference_factor_seed": 10242765333482533751
+        },
+        {
+          "name": "model.layers.26.self_attn.v_proj",
+          "reference_factor_seed": 2027755820735550837
+        },
+        {
+          "name": "model.layers.27.self_attn.q_proj",
+          "reference_factor_seed": 14969533496407318863
+        },
+        {
+          "name": "model.layers.27.self_attn.v_proj",
+          "reference_factor_seed": 5820909847908238745
+        }
+      ],
+      "trainable_parameters": 1089536
+    }
+  },
+  "D0": {
+    "passed": true,
+    "logits": {
+      "positions": 279,
+      "max_error": 0.0,
+      "relative_rms": 0.0,
+      "next_token_agreement": 1.0
+    },
+    "max_effective_weight_relative_error": 2.841026436328775e-08,
+    "audit": {
+      "condition": "D0",
+      "backend": "peft",
+      "stream_version": "dora-streams-v1",
+      "seed_block": 0,
+      "layers": [
+        {
+          "name": "model.layers.0.self_attn.q_proj",
+          "reference_factor_seed": 14951198113637959414
+        },
+        {
+          "name": "model.layers.0.self_attn.v_proj",
+          "reference_factor_seed": 4412992464525775300
+        },
+        {
+          "name": "model.layers.1.self_attn.q_proj",
+          "reference_factor_seed": 15190940565418351263
+        },
+        {
+          "name": "model.layers.1.self_attn.v_proj",
+          "reference_factor_seed": 13385993069639137595
+        },
+        {
+          "name": "model.layers.2.self_attn.q_proj",
+          "reference_factor_seed": 10287191619737569361
+        },
+        {
+          "name": "model.layers.2.self_attn.v_proj",
+          "reference_factor_seed": 8424945752274050415
+        },
+        {
+          "name": "model.layers.3.self_attn.q_proj",
+          "reference_factor_seed": 7909111158297001860
+        },
+        {
+          "name": "model.layers.3.self_attn.v_proj",
+          "reference_factor_seed": 14765548234538831093
+        },
+        {
+          "name": "model.layers.4.self_attn.q_proj",
+          "reference_factor_seed": 16563898016958943836
+        },
+        {
+          "name": "model.layers.4.self_attn.v_proj",
+          "reference_factor_seed": 6254071181726176640
+        },
+        {
+          "name": "model.layers.5.self_attn.q_proj",
+          "reference_factor_seed": 442364912167869624
+        },
+        {
+          "name": "model.layers.5.self_attn.v_proj",
+          "reference_factor_seed": 781037372852957017
+        },
+        {
+          "name": "model.layers.6.self_attn.q_proj",
+          "reference_factor_seed": 7421620993856604749
+        },
+        {
+          "name": "model.layers.6.self_attn.v_proj",
+          "reference_factor_seed": 13746450614649291035
+        },
+        {
+          "name": "model.layers.7.self_attn.q_proj",
+          "reference_factor_seed": 7400118559267527543
+        },
+        {
+          "name": "model.layers.7.self_attn.v_proj",
+          "reference_factor_seed": 11390280115562697579
+        },
+        {
+          "name": "model.layers.8.self_attn.q_proj",
+          "reference_factor_seed": 5984750061815803918
+        },
+        {
+          "name": "model.layers.8.self_attn.v_proj",
+          "reference_factor_seed": 4188073090451155666
+        },
+        {
+          "name": "model.layers.9.self_attn.q_proj",
+          "reference_factor_seed": 6630680283363394094
+        },
+        {
+          "name": "model.layers.9.self_attn.v_proj",
+          "reference_factor_seed": 11391825510180195689
+        },
+        {
+          "name": "model.layers.10.self_attn.q_proj",
+          "reference_factor_seed": 15451435765444285706
+        },
+        {
+          "name": "model.layers.10.self_attn.v_proj",
+          "reference_factor_seed": 6441814540079459794
+        },
+        {
+          "name": "model.layers.11.self_attn.q_proj",
+          "reference_factor_seed": 14200836375945767072
+        },
+        {
+          "name": "model.layers.11.self_attn.v_proj",
+          "reference_factor_seed": 565626404181888028
+        },
+        {
+          "name": "model.layers.12.self_attn.q_proj",
+          "reference_factor_seed": 15827643601599953232
+        },
+        {
+          "name": "model.layers.12.self_attn.v_proj",
+          "reference_factor_seed": 17060130209424754435
+        },
+        {
+          "name": "model.layers.13.self_attn.q_proj",
+          "reference_factor_seed": 14488382077651265619
+        },
+        {
+          "name": "model.layers.13.self_attn.v_proj",
+          "reference_factor_seed": 16730199593703054578
+        },
+        {
+          "name": "model.layers.14.self_attn.q_proj",
+          "reference_factor_seed": 4561319239820882805
+        },
+        {
+          "name": "model.layers.14.self_attn.v_proj",
+          "reference_factor_seed": 8168199586716817292
+        },
+        {
+          "name": "model.layers.15.self_attn.q_proj",
+          "reference_factor_seed": 149180129262453185
+        },
+        {
+          "name": "model.layers.15.self_attn.v_proj",
+          "reference_factor_seed": 12495241406338828333
+        },
+        {
+          "name": "model.layers.16.self_attn.q_proj",
+          "reference_factor_seed": 4226183573152783298
+        },
+        {
+          "name": "model.layers.16.self_attn.v_proj",
+          "reference_factor_seed": 12852481197109004176
+        },
+        {
+          "name": "model.layers.17.self_attn.q_proj",
+          "reference_factor_seed": 17956866513788112472
+        },
+        {
+          "name": "model.layers.17.self_attn.v_proj",
+          "reference_factor_seed": 794008578488725459
+        },
+        {
+          "name": "model.layers.18.self_attn.q_proj",
+          "reference_factor_seed": 10196619895742915525
+        },
+        {
+          "name": "model.layers.18.self_attn.v_proj",
+          "reference_factor_seed": 18397409311440704819
+        },
+        {
+          "name": "model.layers.19.self_attn.q_proj",
+          "reference_factor_seed": 4060165045810680343
+        },
+        {
+          "name": "model.layers.19.self_attn.v_proj",
+          "reference_factor_seed": 14454615526741506761
+        },
+        {
+          "name": "model.layers.20.self_attn.q_proj",
+          "reference_factor_seed": 875307765800392523
+        },
+        {
+          "name": "model.layers.20.self_attn.v_proj",
+          "reference_factor_seed": 14387251480378206212
+        },
+        {
+          "name": "model.layers.21.self_attn.q_proj",
+          "reference_factor_seed": 1677056466216572490
+        },
+        {
+          "name": "model.layers.21.self_attn.v_proj",
+          "reference_factor_seed": 5712109284219290898
+        },
+        {
+          "name": "model.layers.22.self_attn.q_proj",
+          "reference_factor_seed": 255660294955141259
+        },
+        {
+          "name": "model.layers.22.self_attn.v_proj",
+          "reference_factor_seed": 1583483807411396993
+        },
+        {
+          "name": "model.layers.23.self_attn.q_proj",
+          "reference_factor_seed": 11918564540883936728
+        },
+        {
+          "name": "model.layers.23.self_attn.v_proj",
+          "reference_factor_seed": 13849697367153143267
+        },
+        {
+          "name": "model.layers.24.self_attn.q_proj",
+          "reference_factor_seed": 14041028869093595126
+        },
+        {
+          "name": "model.layers.24.self_attn.v_proj",
+          "reference_factor_seed": 9517423219490705874
+        },
+        {
+          "name": "model.layers.25.self_attn.q_proj",
+          "reference_factor_seed": 12699485793366986954
+        },
+        {
+          "name": "model.layers.25.self_attn.v_proj",
+          "reference_factor_seed": 10983380343418279574
+        },
+        {
+          "name": "model.layers.26.self_attn.q_proj",
+          "reference_factor_seed": 10242765333482533751
+        },
+        {
+          "name": "model.layers.26.self_attn.v_proj",
+          "reference_factor_seed": 2027755820735550837
+        },
+        {
+          "name": "model.layers.27.self_attn.q_proj",
+          "reference_factor_seed": 14969533496407318863
+        },
+        {
+          "name": "model.layers.27.self_attn.v_proj",
+          "reference_factor_seed": 5820909847908238745
+        }
+      ],
+      "trainable_parameters": 1139712
+    }
+  }
+}

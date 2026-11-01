@@ -5,9 +5,15 @@ import pytest
 import torch
 from transformers import Qwen2Config, Qwen2ForCausalLM
 
-from dora_spectral.data import collate, encode_example, parse_answer, score_answer, split_examples
-from dora_spectral.model import CONDITIONS, adapter_state, attach, load_adapter_state
-from dora_spectral.training import Budget, epoch_windows, target_loss, train
+from dora_spectral.adapters.model import CONDITIONS, adapter_state, attach, load_adapter_state
+from dora_spectral.engine.data import (
+    collate,
+    encode_example,
+    parse_answer,
+    score_answer,
+    split_examples,
+)
+from dora_spectral.engine.training import Budget, epoch_windows, target_loss, train
 
 
 class Tokenizer:
@@ -152,7 +158,7 @@ def test_seed_streams_and_partial_windows():
 
 
 def test_budget_reserve_and_prior_spend():
-    from dora_spectral.training import BudgetExpired
+    from dora_spectral.engine.training import BudgetExpired
 
     budget = Budget(100, previous=90)
     with pytest.raises(BudgetExpired):

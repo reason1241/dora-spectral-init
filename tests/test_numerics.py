@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from dora_spectral.numerics import logit_errors
+from dora_spectral.common.numerics import logit_errors
 
 
 def test_padding_cannot_inflate_valid_token_drift():

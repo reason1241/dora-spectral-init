@@ -1,0 +1,39 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from dora_spectral.workflows.config import resolve_steps, search_settings, validate_config
+
+
+def test_original_recipe_keeps_the_original_grid():
+    config = yaml.safe_load(Path("configs/experiment.yaml").read_text())
+    assert search_settings(config) == search_settings({})
+    assert config["tracking"] == {}
+    assert resolve_steps([0, 25, "epochs", "final"], 609, 203) == [0, 25, 203, 406, 609]
+
+
+@pytest.mark.parametrize("rank", [0, -1, 1.5, True])
+def test_invalid_ranks(rank):
+    with pytest.raises(ValueError, match="rank"):
+        validate_config({"rank": rank})
+
+
+@pytest.mark.parametrize("values", [[], [0], [float("nan")], [True], [1, "1"], ["bad"]])
+def test_invalid_search_values(values):
+    with pytest.raises(ValueError, match="search.gammas"):
+        search_settings({"search": {"gammas": values}})
+
+
+def test_fixed_values_and_bad_schedule():
+    config = yaml.safe_load(Path("configs/fixed_gamma.yaml").read_text())
+    config["rank"] = 8
+    validate_config(config, 609, 203)
+    assert search_settings(config)["gammas"] == [1.0]
+    assert search_settings({"search": {"learning_rates": ["2e-5"]}})["learning_rates"] == [2e-5]
+    config["tracking"]["accuracy"]["steps"] = [610]
+    with pytest.raises(ValueError, match="measurement step"):
+        validate_config(config, 609, 203)
+    config["tracking"]["accuracy"] = {"steps": [0], "examples": 501}
+    with pytest.raises(ValueError, match="examples"):
+        validate_config(config, 609, 203)

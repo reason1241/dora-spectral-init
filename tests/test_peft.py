@@ -8,7 +8,7 @@ from peft.tuners.lora.layer import Linear
 from reference import ControlledLinear
 from torch import nn
 
-from dora_spectral.model import ControlledVariant, make_adapter
+from dora_spectral.adapters.model import ControlledVariant, make_adapter
 
 
 @pytest.mark.parametrize("rule", ["additive", "detached", "exact"])

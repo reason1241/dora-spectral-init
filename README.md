@@ -5,7 +5,7 @@ Adrian Adam Kalisz, Bryan Le Shook, Myeongsun Choi, Suraj Chandra Samudrala
 ## Getting started
 
 ```bash
-uv sync --locked --extra cpu --extra models
+uv sync --locked --extra cpu --extra models --extra analysis
 .venv/bin/python -m pytest
 ```
 
@@ -14,6 +14,22 @@ and [the experiment guide](docs/EXPERIMENT.md) for the PEFT implementation and c
 The [test plan](docs/TEST_PLAN.md) defines tuning and confirmation; the
 [background](docs/BACKGROUND.md) explains the mathematics. Execution-specific
 measurements are recorded in [reports](reports).
+Use the [study guide and checklist](docs/RUN_STUDY.md) for execution and milestones.
+The [original recipe](configs/experiment.yaml) retains the LR × gamma search; the
+[fixed-gamma recipe](configs/fixed_gamma.yaml) tunes LR at gamma 1 and records earlier
+confirmation curves. Both support one configurable rank per study. See the
+[source map](src/dora_spectral/README.md) for module responsibilities.
+
+After installing CUDA dependencies, run the complete pipeline in an allocated GPU session:
+
+```bash
+.venv/bin/python scripts/run_pipeline.py --rank 8 --wall-hours 16
+```
+
+Each teammate supplies a different rank. The launcher runs tests, preparation, validation,
+all study stages, and analysis in order, with separate files per rank. Repeat the same
+command in a later allocation to resume. See the [automatic pipeline guide](docs/RUN_STUDY.md#automatic-pipeline-for-each-team-member)
+for recipes, time budgets, and output paths.
 
 ## 1. Problem Statement
 
@@ -35,7 +51,7 @@ LoRA is usually initialized randomly, while spectral methods initialize from sin
 
 **Controls.** The comparison will include additive LoRA, detached DoRA, and exact DoRA, each with principal-SVD or random-orthonormal initialization. After matching factor singular values and subtracting initial adapter products from the frozen weights, we will initialize DoRA magnitudes to preserve the same starting outputs. Adapter dropout will be disabled, and other settings will remain fixed. Checks on small models will verify outputs and gradients. The additive branches will use matched nonzero initialization rather than standard zero-factor LoRA initialization. Ordinary zero-factor LoRA and detached DoRA provide practical references. Initial spectra match at a shared scale; independently selected scales and later effective steps may differ.
 
-**Experiments.** Start with Qwen2.5-1.5B base, GSM8K SFT, and rank-16 query/value adapters, subject to a measured pilot and budget gate. Tune each condition with equal search effort using development data, then confirm every prespecified condition on fresh paired seeds, including unfavorable outcomes. Report the best-over-scale comparison separately from fixed-scale comparisons. A funded extension confirms the $\gamma=1$ PiSSA-construction arms and matched random controls with their own LR selection; ordinary baselines alone do not turn rescaled spectral arms into a native PiSSA comparison.
+**Experiments.** Start with Qwen2.5-1.5B base, GSM8K SFT, and rank-16 query/value adapters, subject to a measured pilot and runtime forecast. The initial 100-hour estimate is advisory. Tune each condition with equal search effort using development data, then confirm every prespecified condition on fresh paired seeds, including unfavorable outcomes. Report the best-over-scale comparison separately from fixed-scale comparisons. A funded extension confirms the $\gamma=1$ PiSSA-construction arms and matched random controls with their own LR selection; ordinary baselines alone do not turn rescaled spectral arms into a native PiSSA comparison.
 
 **Measurements.** Evaluation will cover held-out task performance with seed-level uncertainty, accuracy-versus-step curves, effective weight-update norms, angular movement, peak GPU memory usage, and runtime. Comparisons of exact and detached updates at shared states and batches, including equal-norm step diagnostics, will help explain any performance differences. Report $J$ as primary and $I$ as secondary.
 

@@ -22,8 +22,10 @@ python -m dora_spectral.reporting.export --help
 ```
 
 Search ranges, rank, and measurement schedules come from YAML, parsed by `workflows/config.py`.
-The staged protocol and selection rules live in `workflows/study.py`. The runner keeps one rank,
-eight conditions, and three epochs per study. See [the study guide](../../docs/RUN_STUDY.md)
+The staged protocol and selection rules live in `workflows/study.py`. The runner keeps one rank
+and three epochs per study. All eight conditions are the default; YAML `conditions` selects
+a subset. `study_mode: fixed` locks single-value LR/gamma grids without search/promotion.
+Analysis computes only contrasts supported by the selected conditions. See [the study guide](../../docs/RUN_STUDY.md)
 for the original and fixed-gamma recipes.
 
 Source fingerprints use package-relative paths and include every nested Python module.

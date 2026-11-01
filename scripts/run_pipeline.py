@@ -13,14 +13,35 @@ from pathlib import Path
 import yaml
 
 from dora_spectral.workflows import study
-from dora_spectral.workflows.config import validate_config
+from dora_spectral.workflows.config import condition_settings, study_mode, validate_config
 
 ROOT = Path(__file__).resolve().parents[1]
 GPU_STAGES = {"pilot", "diagnose", "screen", "promote", "confirm", "test"}
 STAGES = (
-    "unit-tests", "prepare", "validate", "init", "pilot", "freeze", "diagnose",
-    "screen", "promote", "select", "confirm", "test", "analyze",
+    "unit-tests",
+    "prepare",
+    "validate",
+    "init",
+    "pilot",
+    "freeze",
+    "diagnose",
+    "screen",
+    "promote",
+    "select",
+    "confirm",
+    "test",
+    "analyze",
 )
+
+
+def pipeline_stages(config):
+    stages = list(STAGES)
+    if study_mode(config) == "fixed":
+        stages = [stage for stage in stages if stage not in ("screen", "promote")]
+    active = condition_settings(config)
+    if not any({f"E-{suffix}", f"D-{suffix}"}.issubset(active) for suffix in ("S", "R")):
+        stages.remove("diagnose")
+    return stages
 
 
 class Allocation:
@@ -77,8 +98,11 @@ def execute(args, directory, run, budget=None):
     config_path = directory / "config.yaml"
     state_path = directory / "pipeline.json"
     plan = {
-        "config": config, "data": str(data), "source_sha256": study.sources(),
-        "versions": study.versions(), "target_hours": args.target_hours,
+        "config": config,
+        "data": str(data),
+        "source_sha256": study.sources(),
+        "versions": study.versions(),
+        "target_hours": args.target_hours,
         "resamples": args.resamples,
     }
     if state_path.exists():
@@ -100,21 +124,37 @@ def execute(args, directory, run, budget=None):
 
     python = sys.executable
     base = [python, ROOT / "scripts/run_study.py", "--directory", study_dir]
-    for stage in STAGES:
+    for stage in pipeline_stages(config):
         if stage in state["completed"]:
             continue
         state.update(current_stage=stage, status="running", updated_at=study.utc_now())
         study.write_json(state_path, state)
         try:
             seconds = budget.remaining()
-            print(f"\n[pipeline] Rank {args.rank}: {stage} ({seconds / 3600:.2f} hours left)",
-                  flush=True)
+            print(
+                f"\n[pipeline] Rank {args.rank}: {stage} ({seconds / 3600:.2f} hours left)",
+                flush=True,
+            )
             if stage == "unit-tests":
-                command = [python, "-m", "pytest", "-q", "tests",
-                           f"--junitxml={directory / 'unit-tests.xml'}"]
+                command = [
+                    python,
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "tests",
+                    f"--junitxml={directory / 'unit-tests.xml'}",
+                ]
             elif stage == "prepare":
-                command = [python, "-m", "dora_spectral.workflows.experiment", "--config",
-                           config_path, "prepare", "--data", data]
+                command = [
+                    python,
+                    "-m",
+                    "dora_spectral.workflows.experiment",
+                    "--config",
+                    config_path,
+                    "prepare",
+                    "--data",
+                    data,
+                ]
             elif stage == "validate":
                 # Validation cannot resume in place. Preserve failed attempts and retry fresh.
                 validation = Path(state["validation"]) if state["validation"] else None
@@ -130,25 +170,55 @@ def execute(args, directory, run, budget=None):
                     validation = directory / f"validation-{attempt}"
                     state["validation"] = str(validation)
                     study.write_json(state_path, state)
-                    run([python, "-m", "dora_spectral.workflows.validation", "--config",
-                         config_path, "--data", data, "--directory", validation, "--seconds",
-                         str(min(args.validation_seconds, seconds - 60))], seconds)
+                    run(
+                        [
+                            python,
+                            "-m",
+                            "dora_spectral.workflows.validation",
+                            "--config",
+                            config_path,
+                            "--data",
+                            data,
+                            "--directory",
+                            validation,
+                            "--seconds",
+                            str(min(args.validation_seconds, seconds - 60)),
+                        ],
+                        seconds,
+                    )
                 if study.read_json(validation / "validation.json").get("passed") is not True:
                     raise RuntimeError("GPU validation failed; inspect validation evidence")
                 command = None
             elif stage == "init":
                 # Initialization may have finished before the pipeline state was saved.
-                command = None if (study_dir / "study.json").exists() else base + [
-                    "init", "--config", config_path, "--data", data,
-                    "--validation", state["validation"], "--target-hours", str(args.target_hours),
-                ]
+                command = (
+                    None
+                    if (study_dir / "study.json").exists()
+                    else base
+                    + [
+                        "init",
+                        "--config",
+                        config_path,
+                        "--data",
+                        data,
+                        "--validation",
+                        state["validation"],
+                        "--target-hours",
+                        str(args.target_hours),
+                    ]
+                )
             elif stage == "select" and (study_dir / "selection-lock.json").exists():
                 # Selection is immutable and cannot be called again after test access.
                 study.confirmation_jobs(study_dir, study.read_study(study_dir))
                 command = None
             elif stage in GPU_STAGES:
-                command = base + [stage, "--wall-hours", str(seconds / 3600),
-                                  "--job-seconds", str(min(args.job_seconds, seconds - 120))]
+                command = base + [
+                    stage,
+                    "--wall-hours",
+                    str(seconds / 3600),
+                    "--job-seconds",
+                    str(min(args.job_seconds, seconds - 120)),
+                ]
             elif stage == "analyze":
                 command = base + [stage, "--resamples", str(args.resamples), "--two-way"]
             else:
@@ -188,13 +258,24 @@ def parse_args(argv=None):
     ranks = parser.add_mutually_exclusive_group(required=True)
     ranks.add_argument("--rank", type=int, help="run one rank")
     ranks.add_argument("--ranks", type=int, nargs="+", help="run these ranks sequentially")
-    parser.add_argument("--config", type=Path, default=ROOT / "configs/experiment.yaml",
-                        help="recipe to copy, overriding only rank (default: original LR × gamma)")
-    parser.add_argument("--directory", type=Path,
-                        help="single rank: runs/rank-N; rank sweep parent: runs/rank-sweep")
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=ROOT / "configs/experiment.yaml",
+        help="recipe to copy, overriding only rank (default: original LR × gamma)",
+    )
+    parser.add_argument(
+        "--directory",
+        type=Path,
+        help="single rank: runs/rank-N; rank sweep parent: runs/rank-sweep",
+    )
     parser.add_argument("--data", type=Path, help="optional compatible prepared-data directory")
-    parser.add_argument("--wall-hours", type=float, default=16,
-                        help="total budget for this invocation, below remaining GPU allocation")
+    parser.add_argument(
+        "--wall-hours",
+        type=float,
+        default=16,
+        help="total budget for this invocation, below remaining GPU allocation",
+    )
     parser.add_argument("--job-seconds", type=int, default=57600)
     parser.add_argument("--validation-seconds", type=int, default=7200)
     parser.add_argument("--target-hours", type=float, default=100, help="planning estimate only")
@@ -205,8 +286,9 @@ def parse_args(argv=None):
         parser.error("ranks and resamples must be positive")
     if len(set(requested)) != len(requested):
         parser.error("ranks must be distinct")
-    if any(not math.isfinite(value) or value <= 0
-           for value in (args.wall_hours, args.target_hours)):
+    if any(
+        not math.isfinite(value) or value <= 0 for value in (args.wall_hours, args.target_hours)
+    ):
         parser.error("wall hours and target hours must be finite and positive")
     if args.job_seconds <= 120 or args.validation_seconds <= 120:
         parser.error("job seconds and validation seconds must exceed 120")

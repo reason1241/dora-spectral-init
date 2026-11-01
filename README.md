@@ -39,8 +39,11 @@ To run several ranks sequentially with fixed LR/gamma and early development-loss
   --directory runs/fixed-rank-sweep --wall-hours 16
 ```
 
-The recipe uses base LR `1e-4` and gamma `1`; confirm these values before starting.
-All ranks share the invocation's time budget and resume with the same command.
+The recipe uses four conditions (A-S/A-R/D-S/D-R), base LR `1e-4`, and gamma `1`.
+It locks settings directly and skips search/promotion and the separate exact-gradient
+diagnostic trajectories. Confirm these values before starting. All ranks share the
+invocation's time budget and resume with the same command. Omitting `conditions` and
+`study_mode` in other recipes preserves the default eight-condition search protocol.
 
 ## 1. Problem Statement
 

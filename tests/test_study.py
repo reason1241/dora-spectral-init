@@ -9,10 +9,18 @@ import yaml
 
 from dora_spectral.reporting.analysis import analyze, summarize_contrasts
 from dora_spectral.workflows import study
+from dora_spectral.workflows.config import tracking_settings
+
+REDUCED_FIXED = {
+    "conditions": ["A-S", "A-R", "D-S", "D-R"],
+    "study_mode": "fixed",
+    "search": {"gammas": [1.0], "learning_rates": [0.0001]},
+    "tracking": {"loss": {"steps": [0, 10, 25, 50, 100, "epochs", "final"], "examples": 500}},
+}
 
 
 @pytest.fixture
-def campaign(tmp_path, monkeypatch):
+def campaign(tmp_path, monkeypatch, request):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(study, "versions", lambda: {"torch": "fixture"})
     monkeypatch.setattr("dora_spectral.reporting.export.getpass.getuser", lambda: "tester")
@@ -27,6 +35,7 @@ def campaign(tmp_path, monkeypatch):
         "batch_size": 32,
         "diagnostics": True,
     }
+    config.update(getattr(request, "param", {}))
     config_path = tmp_path / "config.yaml"
     config_path.write_text(yaml.safe_dump(config))
     data = tmp_path / "runs/data"
@@ -84,6 +93,8 @@ def campaign(tmp_path, monkeypatch):
             metadata["selection_sha256"] = study.sha(args.directory / "selection.json")
             if specification["condition"] == "BASE":
                 metadata["config"] = config.copy()
+        if specification.get("track"):
+            metadata["config"]["tracking_enabled"] = True
         study.write_json(root / "run.json", metadata)
         ids = (
             list(range(1319))
@@ -150,6 +161,25 @@ def campaign(tmp_path, monkeypatch):
                     for i in (0, 1, manifest["horizon"])
                 )
             )
+            if specification.get("track"):
+                schedule = tracking_settings(config, manifest["horizon"], manifest["epoch_steps"])
+                for name, options in schedule.items():
+                    for step in options["steps"]:
+                        if step > specification["steps"]:
+                            continue
+                        record = {
+                            "step": step,
+                            "count": options["examples"],
+                            "example_ids": manifest["development_ids"][: options["examples"]],
+                            "answer_nll" if name == "loss" else "accuracy": 0.5,
+                            "training_seconds": step * 0.01,
+                            "training_elapsed_seconds": step * 0.01,
+                            "cumulative_examples": step * 32,
+                            "cumulative_supervised_tokens": step * 64,
+                            "evaluation_seconds": 0.01,
+                            "timing_definition": "fixture",
+                        }
+                        study.write_json(root / f"tracking/step-{step}/{name}.json", record)
         study.write_json(
             root / "status.json", {"status": "complete", "environment": {"user": "tester"}}
         )
@@ -194,6 +224,10 @@ def campaign(tmp_path, monkeypatch):
                 split=option("--split"),
                 counterfactuals="--counterfactuals" in command,
             )
+        if "--track" in command or (
+            "score-test" in command and condition != "BASE" and config.get("tracking")
+        ):
+            specification["track"] = True
         finish(specification)
         return 0
 
@@ -494,3 +528,110 @@ def test_tracking_measurements_required_for_completion(campaign):
     study.write_json(path, record)
     with pytest.raises(ValueError, match="invalid tracking"):
         study.complete(args.directory, manifest, specification, verify=True)
+
+
+@pytest.mark.parametrize("campaign", [REDUCED_FIXED], indirect=True)
+def test_reduced_fixed_workflow_and_offline_analysis(campaign):
+    pytest.importorskip("scipy")
+    pytest.importorskip("matplotlib")
+    args, manifest, _, calls = campaign
+    active = REDUCED_FIXED["conditions"]
+    assert manifest["conditions"] == active
+    assert study.search_jobs(manifest) == []
+    assert study.diagnostic_jobs(manifest) == []
+    study.pilot(args, manifest)
+    assert {c[c.index("--condition") + 1] for c in calls} == set(active)
+    assert len(calls) == 9  # Eight short profiles and the full pilot.
+    frozen = study.freeze(args.directory, manifest)
+    assert frozen["scope"].startswith("4-condition")
+    selected = study.selection(args.directory, manifest)
+    assert set(selected["winners"]) == set(active)
+    assert selected["full_run_finalists"] == []
+    assert all(
+        w["learning_rate"] == 0.0001 and w["gamma"] == 1 for w in selected["winners"].values()
+    )
+    assert not (args.directory / "search").exists()
+    assert not (args.directory / "promotions.json").exists()
+    confirmations = study.confirmation_jobs(args.directory, manifest)
+    assert len(confirmations) == 36  # Twelve replicas, each with three epoch endpoints.
+    assert len(study.test_jobs(args.directory, manifest)) == 13
+    with pytest.raises(ValueError, match="must finish"):
+        study.authorize_test(args.directory, manifest)
+    study.run_jobs(args, manifest, confirmations, "confirm")
+    # Every requested early measurement is necessary before official-test access.
+    missing = args.directory / "confirmation/A-S-s101/tracking/step-0/loss.json"
+    saved = missing.read_text()
+    missing.unlink()
+    with pytest.raises(ValueError, match="must finish"):
+        study.authorize_test(args.directory, manifest)
+    missing.write_text(saved)
+    study.authorize_test(args.directory, manifest)
+    before = len(calls)
+    study.run_jobs(args, manifest, confirmations, "confirm")
+    assert len(calls) == before  # Resume skips all completed replicas.
+    study.run_jobs(args, manifest, study.test_jobs(args.directory, manifest), "test")
+    copied = study.export_run(args.directory)
+    result = analyze(
+        copied, study.read_study(copied, check_source=False), resamples=100, two_way=True
+    )
+    assert result["conditions"] == active
+    assert result["study_mode"] == "fixed"
+    assert set(result["contrasts"]) == {"delta_A", "delta_D", "J"}
+    output = copied / "analysis"
+    with (output / "condition-results.csv").open() as handle:
+        assert [row["condition"] for row in csv.DictReader(handle)] == active
+    assert (output / "figures/primary-interaction.png").exists()
+    assert (output / "figures/learning-curves-steps.png").exists()
+    assert not (output / "figures/secondary-interaction.png").exists()
+    assert not (output / "figures/search-surfaces.png").exists()
+    with pytest.raises(ValueError, match="closed"):
+        study.selection(args.directory, manifest)
+
+
+@pytest.mark.parametrize("campaign", [{"conditions": ["A-S", "A-R", "D-S", "D-R"]}], indirect=True)
+def test_reduced_conditions_with_normal_search(campaign):
+    args, manifest, finish, _ = campaign
+    assert len(study.search_jobs(manifest)) == 48
+    selected = run_selection(args, manifest, finish)
+    assert set(selected["winners"]) == set(manifest["conditions"])
+    assert len(study.read_json(args.directory / "promotions.json")) == 12
+    assert len(study.confirmation_jobs(args.directory, manifest)) == 36
+
+
+@pytest.mark.parametrize("campaign", [REDUCED_FIXED], indirect=True)
+def test_fixed_forecast_matches_locked_plan_and_condition_tampering_is_rejected(campaign):
+    args, manifest, _, _ = campaign
+    rates = {
+        "step_seconds": 1,
+        "question_seconds": 1,
+        "overhead_seconds": 1,
+        "loss_example_seconds": 1,
+    }
+    before = study.remaining_seconds(args.directory, manifest, rates)
+    study.selection(args.directory, manifest)
+    assert study.remaining_seconds(args.directory, manifest, rates) == before
+    manifest["conditions"] = ["A-S", "A-R"]
+    study.write_json(args.directory / "study.json", manifest)
+    with pytest.raises(ValueError, match="conditions differ"):
+        study.read_study(args.directory)
+
+
+def test_reduced_contrasts_match_full_and_respect_condition_order():
+    pytest.importorskip("scipy")
+    import numpy as np
+
+    correct = np.random.default_rng(10).integers(0, 2, (3, 8, 10))
+    full = summarize_contrasts(correct, resamples=100, two_way=True)
+    reduced = summarize_contrasts(
+        correct[:, :4], conditions=study.CONDITIONS[:4], resamples=100, two_way=True
+    )
+    assert reduced == {name: full[name] for name in ("delta_A", "delta_D", "J")}
+    order = [3, 1, 0, 2]
+    reordered = summarize_contrasts(
+        correct[:, order],
+        conditions=[study.CONDITIONS[i] for i in order],
+        resamples=100,
+        two_way=True,
+    )
+    assert reordered == reduced
+    assert summarize_contrasts(correct[:, 6:], conditions=["L0", "D0"], resamples=100) == {}

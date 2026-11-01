@@ -5,6 +5,8 @@ model_revision: 8faed761d45a263340a0528343f099c05c9a4323
 dataset: openai/gsm8k
 dataset_revision: 740312add88f781978c0658806c59bc2815b9866
 rank: 16
+conditions: [A-S, A-R, D-S, D-R]
+study_mode: fixed
 epochs: 3
 max_length: 1024
 max_new_tokens: 512
@@ -18,7 +20,7 @@ attention_backend: sdpa
 diagnostics: true
 diagnostic_steps: [0, 1, 10, 50, 100, epochs, final]
 
-# One candidate per condition; ordinary L0/D0 ignore gamma.
+# Lock these settings directly; skip screening/promotion and exact-DoRA diagnostics.
 # This fixes the base LR; the existing warmup/cosine schedule still applies.
 search:
   gammas: [1.0]

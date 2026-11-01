@@ -1,6 +1,34 @@
-"""Small configuration helpers for the fixed-rank, eight-condition study."""
+"""Configuration helpers for fixed-rank studies and their measurement schedules."""
 
 import math
+
+DEFAULT_CONDITIONS = ("A-S", "A-R", "D-S", "D-R", "E-S", "E-R", "L0", "D0")
+
+
+def condition_settings(config):
+    values = config.get("conditions", list(DEFAULT_CONDITIONS))
+    if (
+        not isinstance(values, list)
+        or not values
+        or any(not isinstance(value, str) or value not in DEFAULT_CONDITIONS for value in values)
+        or len(set(values)) != len(values)
+    ):
+        raise ValueError("conditions must be a nonempty list of distinct supported condition names")
+    return list(values)
+
+
+def study_mode(config):
+    mode = config.get("study_mode", "search")
+    if mode not in ("search", "fixed"):
+        raise ValueError("study_mode must be 'search' or 'fixed'")
+    if mode == "fixed":
+        settings = search_settings(config)
+        for condition in condition_settings(config):
+            controlled = condition not in ("L0", "D0")
+            rates = settings["learning_rates" if controlled else "baseline_learning_rates"]
+            if len(rates) != 1 or (controlled and len(settings["gammas"]) != 1):
+                raise ValueError("fixed study_mode requires one LR and gamma per active condition")
+    return mode
 
 
 def search_settings(config):
@@ -74,6 +102,8 @@ def validate_config(config, horizon=None, epoch_steps=None, available=500):
     if type(config.get("rank")) is not int or config["rank"] <= 0:
         raise ValueError("rank must be a positive integer")
     search_settings(config)
+    condition_settings(config)
+    study_mode(config)
     if horizon is not None:
         tracking_settings(config, horizon, epoch_steps, available)
         if config.get("diagnostics"):

@@ -37,11 +37,15 @@ def setup(tmp_path, monkeypatch):
                 config = yaml.safe_load(Path(command[command.index("--config") + 1]).read_text())
                 study_dir = Path(command[command.index("--directory") + 1])
                 data = command[command.index("--data") + 1]
-                pipeline.study.write_json(study_dir / "study.json", {
-                    "config": config, "data": data,
-                    "source_sha256": pipeline.study.sources(),
-                    "versions": pipeline.study.versions(),
-                })
+                pipeline.study.write_json(
+                    study_dir / "study.json",
+                    {
+                        "config": config,
+                        "data": data,
+                        "source_sha256": pipeline.study.sources(),
+                        "versions": pipeline.study.versions(),
+                    },
+                )
                 pipeline.study.write_json(study_dir / "config.json", config)
                 (study_dir / "config.yaml").write_text(yaml.safe_dump(config))
         calls.append(stage)
@@ -76,7 +80,7 @@ def test_failure_blocks_later_stages_and_resumes_same_stage(setup):
     assert "confirm" not in calls and "test" not in calls
     calls.clear()
     pipeline.pipeline(args, run)
-    assert calls == list(pipeline.STAGES[pipeline.STAGES.index("screen"):])
+    assert calls == list(pipeline.STAGES[pipeline.STAGES.index("screen") :])
 
 
 def test_validation_failure_preserves_evidence_and_retries_fresh(setup):
@@ -184,7 +188,10 @@ def test_rank_sweep_runs_sequentially_with_isolated_configs_and_resumes(setup):
     args.ranks = [8, 16, 32]
     args.config = pipeline.ROOT / "configs/rank_sensitivity.yaml"
     pipeline.rank_sweep(args, run)
-    assert calls == list(pipeline.STAGES) * 3
+    expected = [
+        stage for stage in pipeline.STAGES if stage not in {"screen", "promote", "diagnose"}
+    ]
+    assert calls == expected * 3
     for rank in args.ranks:
         state = pipeline.study.read_json(args.directory / f"rank-{rank}/pipeline.json")
         assert state["status"] == "complete"
@@ -209,7 +216,7 @@ def test_sweep_stops_at_failed_rank_and_resumes_without_repeating_finished_ranks
     assert not (args.directory / "rank-32").exists()
     calls.clear()
     pipeline.rank_sweep(args, run)
-    assert calls == list(pipeline.STAGES[pipeline.STAGES.index("screen"):]) + list(pipeline.STAGES)
+    assert calls == list(pipeline.STAGES[pipeline.STAGES.index("screen") :]) + list(pipeline.STAGES)
 
 
 def test_sweep_shares_one_time_budget_across_ranks(setup, monkeypatch):
@@ -242,12 +249,19 @@ def test_sweep_cli_and_single_rank_defaults():
     assert single.directory == pipeline.ROOT / "runs/rank-8"
 
 
-@pytest.mark.parametrize("options", [
-    ["--rank", "0"], ["--rank", "-8"], ["--rank", "8", "--wall-hours", "nan"],
-    ["--rank", "8", "--job-seconds", "120"],
-    ["--ranks", "8", "8"], ["--ranks", "8", "0"], ["--ranks"],
-    ["--rank", "8", "--ranks", "16", "32"],
-])
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--rank", "0"],
+        ["--rank", "-8"],
+        ["--rank", "8", "--wall-hours", "nan"],
+        ["--rank", "8", "--job-seconds", "120"],
+        ["--ranks", "8", "8"],
+        ["--ranks", "8", "0"],
+        ["--ranks"],
+        ["--rank", "8", "--ranks", "16", "32"],
+    ],
+)
 def test_invalid_options(options):
     with pytest.raises(SystemExit):
         pipeline.parse_args(options)

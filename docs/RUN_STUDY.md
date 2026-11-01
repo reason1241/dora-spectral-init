@@ -2,7 +2,8 @@
 
 Use the checkboxes below as a template; record completion with each study's report data.
 Keep this shared guide unchecked. See the [test plan](TEST_PLAN.md) for experiment details.
-Core: one configured rank (default 16), eight conditions, three confirmation seeds.
+Default core: one configured rank (default 16), eight conditions, three confirmation seeds.
+The rank-sensitivity extension uses four conditions and directly locked fixed settings.
 
 Run from the repository root. Commands use explicit example paths; edit them for your study.
 No environment-variable setup or shell shortcut is required.
@@ -93,16 +94,51 @@ are isolated under `runs/fixed-rank-sweep/rank-4/`, `rank-8/`, etc. The **whole 
 shares the 16-hour invocation budget**. Failures stop the sweep; rerun the same command
 to skip finished ranks/stages and resume unfinished work in the next allocation. This
 does not submit scheduler jobs or guarantee that every rank fits into one allocation.
-Each study still has eight conditions and three fresh confirmation seeds; screening and
-promotion each have only one setting per condition. Pilot/validation/mechanism diagnostics
-retain their prescribed settings. The launcher also accepts other recipes for rank sweeps;
-`--ranks` itself does not fix the search grid.
+This recipe uses A-S/A-R/D-S/D-R and three fresh confirmation seeds: twelve replicas per
+rank. It locks the configured LR/gamma directly, skipping screening and promotion; there
+are no tuning-seed candidate runs. The pilot profiles only the active conditions. Separate
+exact-versus-detached diagnostic trajectories are skipped because the exact arms are absent;
+the GPU correctness validation and per-run weight diagnostics remain active. The launcher
+also accepts other recipes for rank sweeps; `--ranks` itself does not fix the search grid.
 
 The new recipe records development NLL during confirmation at optimizer steps
 `0, 10, 25, 50, 100, epochs, final` on the same 500 development examples. It adds no
 early answer generation; the standard epoch-end accuracy evaluations remain in place.
 The previous rank-8/rank-16 studies used empty tracking schedules, so they contain only
 epoch-end development NLL rather than these early measurements.
+
+### Configure conditions and fixed versus searched settings
+
+When `conditions` is omitted, all eight conditions remain the default, in their original
+order: A-S/A-R/D-S/D-R/E-S/E-R/L0/D0. A nonempty list of unique supported names restricts
+the study's pilot, search, confirmation, test jobs, forecasts, tables, and plots. For example:
+
+```yaml
+conditions: [A-S, A-R, D-S, D-R]
+study_mode: fixed
+search:
+  gammas: [1.0]
+  learning_rates: [0.0001]
+  baseline_learning_rates: [0.0001]
+```
+
+`study_mode` defaults to `search`, preserving screening, promotion, and selection. Setting
+it to `fixed` requires exactly one LR and (for controlled arms) one gamma in the applicable
+grids; specified values are locked after pilot/freeze without tuning-seed training. Ordinary
+L0/D0 use only `baseline_learning_rates` and ignore gamma. The three-epoch schedule, paired
+seeds, checkpoint resume, tracking checks, and test-access gates are preserved in both modes.
+Correctness validation still checks the adapter implementations, including exact DoRA.
+The separate `diagnose` stage runs only exact/detached pairs that are both selected.
+
+The four-condition analysis reports ΔA, ΔD, and J. It omits unavailable exact-gradient
+contrasts and plots; fixed mode produces no search-surface plot. Subsets without all four
+primary cells cannot estimate J. This is a focused extension, with no claims about omitted
+conditions; retain all original results when reporting completed eight-condition studies.
+
+Start these new experiments in fresh directories. Existing frozen studies remain tied to
+their original package sources and configuration; use their original code to continue them.
+Historical evidence remains readable for offline analysis. Do not edit old manifests or
+remove completed conditions to convert an existing study into the reduced protocol.
 
 ### Shared settings and condition names
 
@@ -396,7 +432,7 @@ These launcher-only changes preserve existing studies and checkpoints.
 
 The runner accepts positive integer ranks supported by the target weight dimensions.
 Use **one rank per study**; each rank gets its own search and confirmation. No code edit is needed.
-The eight conditions, three epochs, and required diagnostics stay the same.
+The selected conditions, three epochs, and required per-run diagnostics stay the same.
 
 Example for rank 8:
 

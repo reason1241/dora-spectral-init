@@ -33,6 +33,20 @@ starts automatically after the previous stage succeeds. Existing validation, pil
 provenance, selection-lock, and confirmation gates still apply. Test data opens only after
 locked confirmation completes. Decide the team's ranks and recipe before test inspection.
 
+CPU tests run once per new rank directory; completed tests are reused on restart. To omit
+them for every requested rank, add `--skip-unit-tests`. This flag can also be added when
+resuming an existing pipeline. It records `unit-tests` under `skipped` in `pipeline.json`,
+without marking tests as passed. GPU validation and study gates still run. Omit the flag
+on a later invocation to run previously skipped tests.
+
+Each stage prints its UTC start/finish timestamps and elapsed wall-clock time (`HH:MM:SS`).
+Every rank also saves `stage-timings.csv` and the same records in `pipeline.json` under
+`stage_timings`, with a separate row for each attempt, including failures and retries.
+These durations include CPU work, I/O, model loading, and subprocess runtime, rather than
+only GPU compute. Skipped tests have a `skipped` row with zero duration. Queue time and
+idle time between invocations are excluded. Already completed stages from older runs have
+no timing rows; a forced kill can leave an attempt with unknown finish time and duration.
+
 The default recipe is `configs/experiment.yaml` (LR × gamma search). To use fixed gamma
 and early confirmation curves, everyone should instead use:
 

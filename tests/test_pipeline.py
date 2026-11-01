@@ -1,7 +1,9 @@
+import csv
 import fcntl
 import importlib.util
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -65,6 +67,171 @@ def test_all_stages_and_completed_restart(setup):
     assert calls == list(pipeline.STAGES)
 
 
+def test_skipped_tests_are_recorded_separately_and_can_run_on_restart(setup):
+    args, calls, run = setup
+    args.skip_unit_tests = True
+    pipeline.pipeline(args, run)
+    expected = [stage for stage in pipeline.STAGES if stage != "unit-tests"]
+    assert calls == expected
+    state = pipeline.study.read_json(args.directory / "pipeline.json")
+    assert state["status"] == "complete"
+    assert state["completed"] == expected
+    assert state["skipped"] == ["unit-tests"]
+    assert "skip_unit_tests" not in state["plan"]
+    assert "skip_unit_tests" not in state["plan"]["config"]
+    plan = state["plan"]
+    calls.clear()
+    pipeline.pipeline(args, run)
+    assert calls == []
+
+    args.skip_unit_tests = False
+    pipeline.pipeline(args, run)
+    assert calls == ["unit-tests"]
+    state = pipeline.study.read_json(args.directory / "pipeline.json")
+    assert "unit-tests" in state["completed"]
+    assert state["skipped"] == []
+    assert state["plan"] == plan
+
+
+@pytest.mark.parametrize("failed_stage", ["unit-tests", "validate"])
+def test_skip_tests_can_be_enabled_when_resuming_existing_pipeline(setup, failed_stage):
+    args, calls, run = setup
+
+    def fail(command, seconds):
+        if (failed_stage == "unit-tests" and "pytest" in command) or (
+            failed_stage == "validate" and "dora_spectral.workflows.validation" in command
+        ):
+            raise RuntimeError("worker failed")
+        run(command, seconds)
+
+    with pytest.raises(RuntimeError, match="worker failed"):
+        pipeline.pipeline(args, fail)
+    plan = pipeline.study.read_json(args.directory / "pipeline.json")["plan"]
+    calls.clear()
+    args.skip_unit_tests = True
+    pipeline.pipeline(args, run)
+    assert "unit-tests" not in calls
+    assert "validate" in calls
+    state = pipeline.study.read_json(args.directory / "pipeline.json")
+    assert state["status"] == "complete"
+    assert state["plan"] == plan
+    if failed_stage == "unit-tests":
+        assert "unit-tests" not in state["completed"]
+        assert state["skipped"] == ["unit-tests"]
+
+
+def test_wall_clock_timings_cover_cpu_and_gpu_stages_and_are_not_repeated(
+    setup, monkeypatch, capsys
+):
+    args, calls, run = setup
+    now = [0]
+    origin = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    monkeypatch.setattr(pipeline.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(
+        pipeline.study, "utc_now", lambda: (origin + timedelta(seconds=now[0])).isoformat()
+    )
+    durations = {"unit-tests": 3, "prepare": 7, "validate": 13}
+
+    def timed(command, seconds):
+        run(command, seconds)
+        now[0] += durations.get(calls[-1], 2)
+
+    pipeline.pipeline(args, timed)
+    records = pipeline.study.read_json(args.directory / "pipeline.json")["stage_timings"]
+    assert [row["stage"] for row in records] == list(pipeline.STAGES)
+    for row in records:
+        assert row["status"] == "complete"
+        assert row["attempt"] == 1
+        expected = durations.get(row["stage"], 2)
+        assert row["elapsed_seconds"] == expected
+        elapsed = datetime.fromisoformat(row["finished_at"]) - datetime.fromisoformat(
+            row["started_at"]
+        )
+        assert elapsed.total_seconds() == expected
+    with (args.directory / "stage-timings.csv").open(newline="") as stream:
+        report = list(csv.DictReader(stream))
+    assert len(report) == len(pipeline.STAGES)
+    assert report[0]["elapsed_hms"] == "00:00:03"
+    assert report[2]["elapsed_hms"] == "00:00:13"
+    assert report[0]["started_at"].endswith("+00:00")
+    output = capsys.readouterr().out
+    assert "unit-tests finished at" in output
+    assert "wall time 00:00:13" in output
+
+    calls.clear()
+    pipeline.pipeline(args, timed)
+    assert calls == []
+    assert pipeline.study.read_json(args.directory / "pipeline.json")["stage_timings"] == records
+
+
+@pytest.mark.parametrize(
+    "error",
+    [RuntimeError("worker failed"), KeyboardInterrupt(), subprocess.TimeoutExpired("v", 31)],
+)
+def test_failed_and_resumed_attempts_keep_separate_wall_clock_timings(setup, monkeypatch, error):
+    args, calls, run = setup
+    now = [0]
+    monkeypatch.setattr(pipeline.time, "monotonic", lambda: now[0])
+
+    def fail(command, seconds):
+        if "dora_spectral.workflows.validation" in command:
+            now[0] += 31
+            raise error
+        run(command, seconds)
+        now[0] += 1
+
+    with pytest.raises(type(error)):
+        pipeline.pipeline(args, fail)
+    state = pipeline.study.read_json(args.directory / "pipeline.json")
+    failed = state["stage_timings"][-1].copy()
+    assert failed["stage"] == "validate"
+    assert failed["status"] == "stopped"
+    assert failed["elapsed_seconds"] == 31
+    assert failed["finished_at"] is not None
+
+    def retry(command, seconds):
+        run(command, seconds)
+        now[0] += 5
+
+    pipeline.pipeline(args, retry)
+    attempts = [
+        row for row in pipeline.study.read_json(args.directory / "pipeline.json")["stage_timings"]
+        if row["stage"] == "validate"
+    ]
+    assert attempts[0] == failed
+    assert attempts[1]["attempt"] == 2
+    assert attempts[1]["status"] == "complete"
+    assert attempts[1]["elapsed_seconds"] == 5
+
+
+def test_resume_preserves_unknown_duration_after_forced_kill(setup):
+    args, calls, run = setup
+
+    def fail(command, seconds):
+        if "dora_spectral.workflows.validation" in command:
+            raise RuntimeError("worker failed")
+        run(command, seconds)
+
+    with pytest.raises(RuntimeError):
+        pipeline.pipeline(args, fail)
+    state_path = args.directory / "pipeline.json"
+    state = pipeline.study.read_json(state_path)
+    state["stage_timings"][-1].update(
+        status="running", finished_at=None, elapsed_seconds=None
+    )
+    pipeline.study.write_json(state_path, state)
+    pipeline.pipeline(args, run)
+    attempts = [
+        row for row in pipeline.study.read_json(state_path)["stage_timings"]
+        if row["stage"] == "validate"
+    ]
+    assert len(attempts) == 2
+    assert attempts[0]["status"] == "interrupted"
+    assert attempts[0]["finished_at"] is None
+    assert attempts[0]["elapsed_seconds"] is None
+    assert attempts[1]["status"] == "complete"
+
+
 def test_failure_blocks_later_stages_and_resumes_same_stage(setup):
     args, calls, run = setup
 
@@ -105,8 +272,10 @@ def test_validation_failure_preserves_evidence_and_retries_fresh(setup):
     }
 
 
-def test_validation_must_pass_even_if_command_exits_successfully(setup):
+@pytest.mark.parametrize("skip_unit_tests", [False, True])
+def test_validation_must_pass_even_if_command_exits_successfully(setup, skip_unit_tests):
     args, calls, run = setup
+    args.skip_unit_tests = skip_unit_tests
 
     def false_success(command, seconds):
         run(command, seconds)
@@ -184,20 +353,27 @@ def test_child_deadline_interrupts_and_reaps_worker():
         pipeline.run_command([sys.executable, "-c", "import time; time.sleep(30)"], 0.1)
 
 
-def test_rank_sweep_runs_sequentially_with_isolated_configs_and_resumes(setup):
+@pytest.mark.parametrize("skip_unit_tests", [False, True])
+def test_rank_sweep_runs_sequentially_with_isolated_configs_and_resumes(setup, skip_unit_tests):
     args, calls, run = setup
     args.ranks = [8, 16, 32]
+    args.skip_unit_tests = skip_unit_tests
     args.config = pipeline.ROOT / "configs/rank_sensitivity.yaml"
     pipeline.rank_sweep(args, run)
     expected = [
         stage for stage in pipeline.STAGES if stage not in {"screen", "promote", "diagnose"}
     ]
+    if skip_unit_tests:
+        expected.remove("unit-tests")
     assert calls == expected * 3
     for rank in args.ranks:
         state = pipeline.study.read_json(args.directory / f"rank-{rank}/pipeline.json")
         assert state["status"] == "complete"
         assert state["plan"]["config"]["rank"] == rank
         assert state["plan"]["config"]["search"]["learning_rates"] == [0.0001]
+        if skip_unit_tests:
+            assert state["skipped"] == ["unit-tests"]
+            assert "unit-tests" not in state["completed"]
     calls.clear()
     pipeline.rank_sweep(args, run)
     assert calls == []
@@ -248,6 +424,8 @@ def test_sweep_cli_and_single_rank_defaults():
     single = pipeline.parse_args(["--rank", "8"])
     assert single.ranks is None
     assert single.directory == pipeline.ROOT / "runs/rank-8"
+    assert single.skip_unit_tests is False
+    assert pipeline.parse_args(["--ranks", "4", "8", "--skip-unit-tests"]).skip_unit_tests is True
 
 
 def write_overfit_failure(directory, steps):

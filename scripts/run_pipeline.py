@@ -1,6 +1,7 @@
 """Run and resume complete study pipelines for one or several ranks on an allocated GPU."""
 
 import argparse
+import csv
 import fcntl
 import importlib.util
 import math
@@ -90,6 +91,53 @@ def overfit_failure(directory):
         return None  # Incomplete evidence must not hide the original worker failure.
 
 
+def format_duration(seconds):
+    hours, remainder = divmod(round(seconds), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+
+def write_pipeline_state(path, state):
+    study.write_json(path, state)
+    report = path.parent / "stage-timings.csv"
+    temporary = report.with_suffix(".csv.tmp")
+    fields = (
+        "stage", "attempt", "status", "started_at", "finished_at", "elapsed_seconds", "elapsed_hms"
+    )
+    with temporary.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        for row in state.get("stage_timings", []):
+            elapsed = row["elapsed_seconds"]
+            writer.writerow(
+                dict(row, elapsed_hms=format_duration(elapsed) if elapsed is not None else "")
+            )
+    temporary.replace(report)
+
+
+def stage_timing(state, stage, status="running"):
+    rows = state.setdefault("stage_timings", [])
+    now = study.utc_now()
+    row = {
+        "stage": stage,
+        "attempt": 1 + sum(previous["stage"] == stage for previous in rows),
+        "status": status,
+        "started_at": now,
+        "finished_at": now if status == "skipped" else None,
+        "elapsed_seconds": 0.0 if status == "skipped" else None,
+    }
+    rows.append(row)
+    return row
+
+
+def finish_timing(row, began, status):
+    row.update(
+        status=status,
+        finished_at=study.utc_now(),
+        elapsed_seconds=round(time.monotonic() - began, 3),
+    )
+
+
 class Allocation:
     def __init__(self, hours):
         self.deadline = time.monotonic() + hours * 3600
@@ -161,24 +209,43 @@ def execute(args, directory, run, budget=None):
         if study_dir.exists() or config_path.exists():
             raise ValueError("directory contains an untracked pipeline; use a new --directory")
         state = {"plan": plan, "completed": [], "validation": None}
-        study.write_json(state_path, state)
+        write_pipeline_state(state_path, state)
         config_path.write_text(yaml.safe_dump(config, sort_keys=False))
     if (study_dir / "study.json").exists():
         manifest = study.read_study(study_dir, check_versions=True)
         if manifest["config"] != config or manifest["data"] != str(data):
             raise ValueError("study differs from pipeline configuration/data")
 
+    # A forced kill has no trustworthy finish time. Retain that gap rather than inventing one.
+    for previous in state.get("stage_timings", []):
+        if previous["status"] == "running":
+            previous["status"] = "interrupted"
+
     python = sys.executable
     base = [python, ROOT / "scripts/run_study.py", "--directory", study_dir]
     for stage in pipeline_stages(config):
         if stage in state["completed"]:
             continue
+        if stage == "unit-tests" and args.skip_unit_tests:
+            skipped = state.setdefault("skipped", [])
+            if stage not in skipped:
+                skipped.append(stage)
+                stage_timing(state, stage, "skipped")
+            state["updated_at"] = study.utc_now()
+            write_pipeline_state(state_path, state)
+            print(
+                f"[pipeline] Rank {args.rank}: unit tests skipped (--skip-unit-tests)", flush=True
+            )
+            continue
+        began = time.monotonic()
+        timing = stage_timing(state, stage)
         state.update(current_stage=stage, status="running", updated_at=study.utc_now())
-        study.write_json(state_path, state)
+        write_pipeline_state(state_path, state)
         try:
             seconds = budget.remaining()
             print(
-                f"\n[pipeline] Rank {args.rank}: {stage} ({seconds / 3600:.2f} hours left)",
+                f"\n[pipeline] Rank {args.rank}: {stage} started at {timing['started_at']} "
+                f"({seconds / 3600:.2f} hours left)",
                 flush=True,
             )
             if stage == "unit-tests":
@@ -215,7 +282,7 @@ def execute(args, directory, run, budget=None):
                         attempt += 1
                     validation = directory / f"validation-{attempt}"
                     state["validation"] = str(validation)
-                    study.write_json(state_path, state)
+                    write_pipeline_state(state_path, state)
                     validation_command = [
                         python,
                         "-m",
@@ -278,19 +345,34 @@ def execute(args, directory, run, budget=None):
             if command is not None:
                 run(command, seconds)
         except BaseException as error:
+            finish_timing(timing, began, "stopped")
             state.update(status="stopped", error=str(error), updated_at=study.utc_now())
-            study.write_json(state_path, state)
+            write_pipeline_state(state_path, state)
+            print(
+                f"[pipeline] Rank {args.rank}: {stage} stopped at {timing['finished_at']}; "
+                f"wall time {format_duration(timing['elapsed_seconds'])}",
+                flush=True,
+            )
             raise
+        finish_timing(timing, began, "complete")
         state["completed"].append(stage)
+        if stage in state.get("skipped", []):
+            state["skipped"].remove(stage)
         state.update(status="ready", updated_at=study.utc_now())
         state.pop("error", None)
-        study.write_json(state_path, state)
+        write_pipeline_state(state_path, state)
+        print(
+            f"[pipeline] Rank {args.rank}: {stage} finished at {timing['finished_at']}; "
+            f"wall time {format_duration(timing['elapsed_seconds'])}",
+            flush=True,
+        )
     state.update(status="complete", current_stage=None, updated_at=study.utc_now())
-    study.write_json(state_path, state)
+    write_pipeline_state(state_path, state)
     print(
         f"[pipeline] Rank {args.rank} complete. Study: {study_dir}; reports exported to reports/.",
         flush=True,
     )
+    print(f"[pipeline] Stage wall-clock timings: {directory / 'stage-timings.csv'}", flush=True)
 
 
 def rank_sweep(args, run=run_command):
@@ -322,6 +404,11 @@ def parse_args(argv=None):
         help="single rank: runs/rank-N; rank sweep parent: runs/rank-sweep",
     )
     parser.add_argument("--data", type=Path, help="optional compatible prepared-data directory")
+    parser.add_argument(
+        "--skip-unit-tests",
+        action="store_true",
+        help="skip CPU tests for every requested rank; GPU validation still runs",
+    )
     parser.add_argument(
         "--wall-hours",
         type=float,

@@ -1,0 +1,35 @@
+{
+  "started_at": "2026-10-30T20:39:38.717856+00:00",
+  "status": "complete",
+  "environment": {
+    "user": "bshook9",
+    "python": "3.11.17 (main, Oct  9 2026, 15:21:28) [Clang 22.1.3 ]",
+    "executable": "/storage/ice1/9/6/bshook9/dora-spectral-init/.venv/bin/python",
+    "platform": "Linux-5.14.0-687.49.1.el9_8.x86_64-x86_64-with-glibc2.34",
+    "hostname": "atl1-1-03-013-13-0.pace.gatech.edu",
+    "git_commit": "9839c41343c53913d7e9152c47e9b00d2c81a64c",
+    "git_tracked_changes": "M docs/RUN_STUDY.md\n M src/dora_spectral/workflows/validation.py",
+    "packages": {
+      "torch": "2.6.0+cu126",
+      "transformers": "4.57.6",
+      "peft": "0.18.1",
+      "datasets": "3.6.0"
+    },
+    "gpus": "NVIDIA H100 80GB HBM3, GPU-67bb529e-d0f4-aa30-11fe-c10b6f1e9831, 81559, 615.71.09"
+  },
+  "target_steps": 203,
+  "split": "development",
+  "evaluation_count": 256,
+  "phase_seconds": {
+    "model_loading": 0.5770864218939096,
+    "initialization": 0.5204824628308415,
+    "diagnostics": 0.10040394682437181,
+    "training": 151.5687354907859,
+    "checkpoint_io": 0.45364835811778903,
+    "training_overhead": 1.8003950722049922,
+    "answer_nll": 4.669568433891982,
+    "generation": 458.0447323869448
+  },
+  "seconds": 618.3776792660356,
+  "finished_at": "2026-10-30T20:49:57.095504+00:00"
+}

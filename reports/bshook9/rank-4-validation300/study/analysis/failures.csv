@@ -1,0 +1,4 @@
+directory,condition,seed,status,error_type,error,seconds
+confirmation/D-R-s101,D-R,101,interrupted,,,529.7092092097737
+search/A-S-g1-lr0p002-s10,A-S,10,interrupted,,,202.17427489510737
+search/E-R-g0p1-lr2em05-s10,E-R,10,interrupted,,,521.5140100719873

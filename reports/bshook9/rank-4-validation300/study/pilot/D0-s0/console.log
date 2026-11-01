@@ -1,0 +1,29 @@
+[evaluation] D0-s0: evaluation will generate 16 answers after training.
+`torch_dtype` is deprecated! Use `dtype` instead!
+D0-s0: step 1/20, NLL 0.8953
+D0-s0: step 2/20, NLL 1.0199
+D0-s0: step 3/20, NLL 0.8931
+D0-s0: step 4/20, NLL 1.0357
+D0-s0: step 5/20, NLL 0.8828
+D0-s0: step 6/20, NLL 0.8834
+D0-s0: step 7/20, NLL 0.8538
+D0-s0: step 8/20, NLL 0.7995
+D0-s0: step 9/20, NLL 0.8434
+D0-s0: step 10/20, NLL 0.8485
+D0-s0: step 11/20, NLL 0.8540
+D0-s0: step 12/20, NLL 0.9262
+D0-s0: step 13/20, NLL 0.8105
+D0-s0: step 14/20, NLL 0.9241
+D0-s0: step 15/20, NLL 0.8851
+D0-s0: step 16/20, NLL 0.7725
+D0-s0: step 17/20, NLL 0.8741
+D0-s0: step 18/20, NLL 0.8333
+D0-s0: step 19/20, NLL 0.8534
+D0-s0: step 20/20, NLL 0.8295
+[evaluation] D0-s0: training/checkpoint saved; evaluating answer NLL, then generating answers.
+[evaluation] D0-s0: generated 4/16 answers (25.0%).
+[evaluation] D0-s0: generated 8/16 answers (50.0%).
+[evaluation] D0-s0: generated 12/16 answers (75.0%).
+[evaluation] D0-s0: generated 16/16 answers (100.0%).
+Experiment evidence: /storage/ice1/9/6/bshook9/dora-spectral-init/reports/bshook9/rank-4-validation300/study/pilot/D0-s0
+[evaluation] D0-s0: run complete.

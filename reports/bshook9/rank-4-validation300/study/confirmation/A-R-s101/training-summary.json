@@ -1,0 +1,18 @@
+{
+  "completed_steps": 609,
+  "seconds": 393.81785550760105,
+  "phase_seconds": {
+    "diagnostics": 1.1131742908619344,
+    "training": 380.81484860321507,
+    "checkpoint_io": 2.0657026479020715
+  },
+  "cumulative_examples": 19419,
+  "cumulative_supervised_tokens": 1772727,
+  "initial_nll": 0.911370612680912,
+  "final_nll": 0.5337547063827515,
+  "peak_allocated_bytes": 11542189568,
+  "peak_reserved_bytes": 27992784896,
+  "active_tokens_per_second": 7626.792330501704,
+  "padded_tokens_per_second": 10593.628352941649,
+  "clipping_fraction": 0.029556650246305417
+}

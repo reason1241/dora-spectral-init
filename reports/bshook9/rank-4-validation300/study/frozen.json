@@ -1,0 +1,20 @@
+{
+  "study_sha256": "dba83687f93706d95045040a24c5ff1840261f7e3ac27fc68d424e526a0c9599",
+  "rates": {
+    "step_seconds": 0.8340370313613675,
+    "question_seconds": 4.69419743513572,
+    "overhead_seconds": 60.0,
+    "loss_example_seconds": 0.01017170371999964
+  },
+  "runtime_accounting_at_freeze": {
+    "measured_runtime_hours": 0.8767534101157475,
+    "allocated_gpu_hours": null,
+    "scope": "Selected validation and recorded child-job wall time. Earlier runs, idle allocation, and unrecorded terminations are excluded; total allocation is unknown."
+  },
+  "remaining_forecast_hours": 128.36737313159784,
+  "projected_runtime_hours": 129.2441265417136,
+  "planning_target_hours": 100.0,
+  "target_exceeded": true,
+  "runtime_target_enforced": false,
+  "scope": "Eight-condition study at the configured rank and scales; extra tracking generation and loss are estimated; checkpoint/probe overhead is approximate."
+}

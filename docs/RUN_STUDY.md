@@ -59,6 +59,15 @@ numbered directory, preserving previous evidence. Finished validation is reused.
 
 The default per-worker cap is 57,600 seconds, shortened to fit the remaining allocation;
 `--job-seconds` overrides it. GPU validation has its own cap, `--validation-seconds 7200`.
+The validation-only 32-example overfit probe defaults to 100 updates. If this learning
+gate fails, inspect the retained `validation-N/validation.json` and `criteria.json`.
+The absolute final-NLL threshold remains 0.1 and the final/initial ratio must be below
+0.2; a low rank may require more updates to meet both. Retry in the same pipeline
+directory with `--validation-overfit-steps 200` to investigate, without relaxing either
+threshold. A fresh numbered validation attempt records the new probe length; this
+does not change the study's three training epochs or its LR/gamma recipe. Previously
+passed validation is reused. Increasing the probe length does not guarantee a pass;
+repeated failure still requires investigation rather than disabling the gate.
 Increasing either cap on restart is allowed. Changing the recipe, rank, package versions,
 or package source requires a new directory. The launcher prevents simultaneous runs in
 the same pipeline directory. Optional `--data runs/data` reuses compatible prepared data;
@@ -422,7 +431,13 @@ and `chat_id`, then send a test alert from the cluster:
 
 Run the study commands above normally. Each invocation from `init` through `analyze` sends one
 completion or stop alert with its stage, study path, execution user/host, and elapsed time.
-`screen` and `promote` each send their own alert. Installation, preparation, and validation run separately.
+`screen` and `promote` each send their own alert. Direct installation, preparation, and
+validation commands do not send stage alerts. `scripts/run_pipeline.py` additionally sends
+a pipeline-failure alert for caught errors or interruptions, including its direct CPU-test,
+preparation, and validation stages. The alert identifies the rank and stage when state is
+available, using the same local credentials. Study-stage failures can produce both the
+existing study alert and a pipeline-failure summary. Delivery failures do not change the
+pipeline exit code. Forced process kills or node loss can prevent any in-process alert.
 Telegram failures do not change experiment outcomes. Forced termination or node loss may prevent alerts.
 Alerts apply when a command is next launched or resumed; already-running processes keep their old code.
 Remove the local credentials file to disable alerts; no environment variables are required.

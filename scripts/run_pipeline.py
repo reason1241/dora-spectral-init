@@ -2,6 +2,7 @@
 
 import argparse
 import fcntl
+import importlib.util
 import math
 import os
 import signal
@@ -42,6 +43,51 @@ def pipeline_stages(config):
     if not any({f"E-{suffix}", f"D-{suffix}"}.issubset(active) for suffix in ("S", "R")):
         stages.remove("diagnose")
     return stages
+
+
+def notification_helpers():
+    """Reuse the stage launcher's credential handling without changing frozen package sources."""
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_notifications", ROOT / "scripts/run_study.py"
+    )
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)
+    launcher.TELEGRAM_CONFIG = ROOT / "configs/telegram.local.json"
+    return launcher
+
+
+def failure_context(args):
+    for rank in args.ranks or [args.rank]:
+        directory = args.directory / f"rank-{rank}" if args.ranks else args.directory
+        try:
+            state = study.read_json(directory / "pipeline.json")
+        except (OSError, ValueError):
+            continue
+        if not isinstance(state, dict):
+            continue
+        if state.get("status") != "complete":
+            return f"rank-{rank}/{state.get('current_stage') or 'startup'}", directory
+    return "pipeline", args.directory
+
+
+def overfit_failure(directory):
+    """Explain a retained failed gate using evaluation NLL, not the last training-batch loss."""
+    try:
+        record = study.read_json(directory / "validation.json")
+        if record.get("gates", {}).get("overfit_and_freeze") is not False:
+            return None
+        row = record["overfit"]
+        criteria = study.read_json(directory / "criteria.json")["criteria"]
+        return (
+            f"32-example overfit gate failed after {row['steps']} updates: "
+            f"initial NLL={row['initial_nll']:.4f}, final NLL={row['final_nll']:.4f}; "
+            f"requires final NLL < {criteria['overfit_max_final_nll']:g} and "
+            f"< {criteria['overfit_max_final_initial_ratio']:.0%} of initial NLL. "
+            "Inspect the retained evidence; a retry with more validation-only updates uses "
+            f"--validation-overfit-steps {2 * row['steps']}. Thresholds are unchanged."
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        return None  # Incomplete evidence must not hide the original worker failure.
 
 
 class Allocation:
@@ -170,22 +216,28 @@ def execute(args, directory, run, budget=None):
                     validation = directory / f"validation-{attempt}"
                     state["validation"] = str(validation)
                     study.write_json(state_path, state)
-                    run(
-                        [
-                            python,
-                            "-m",
-                            "dora_spectral.workflows.validation",
-                            "--config",
-                            config_path,
-                            "--data",
-                            data,
-                            "--directory",
-                            validation,
-                            "--seconds",
-                            str(min(args.validation_seconds, seconds - 60)),
-                        ],
-                        seconds,
-                    )
+                    validation_command = [
+                        python,
+                        "-m",
+                        "dora_spectral.workflows.validation",
+                        "--config",
+                        config_path,
+                        "--data",
+                        data,
+                        "--directory",
+                        validation,
+                        "--seconds",
+                        str(min(args.validation_seconds, seconds - 60)),
+                        "--overfit-steps",
+                        str(args.validation_overfit_steps),
+                    ]
+                    try:
+                        run(validation_command, seconds)
+                    except RuntimeError as error:
+                        detail = overfit_failure(validation)
+                        if detail:
+                            raise RuntimeError(detail) from error
+                        raise
                 if study.read_json(validation / "validation.json").get("passed") is not True:
                     raise RuntimeError("GPU validation failed; inspect validation evidence")
                 command = None
@@ -278,6 +330,12 @@ def parse_args(argv=None):
     )
     parser.add_argument("--job-seconds", type=int, default=57600)
     parser.add_argument("--validation-seconds", type=int, default=7200)
+    parser.add_argument(
+        "--validation-overfit-steps",
+        type=int,
+        default=100,
+        help="updates for fresh validation's 32-example overfit probe; thresholds stay unchanged",
+    )
     parser.add_argument("--target-hours", type=float, default=100, help="planning estimate only")
     parser.add_argument("--resamples", type=int, default=10000)
     args = parser.parse_args(argv)
@@ -292,6 +350,8 @@ def parse_args(argv=None):
         parser.error("wall hours and target hours must be finite and positive")
     if args.job_seconds <= 120 or args.validation_seconds <= 120:
         parser.error("job seconds and validation seconds must exceed 120")
+    if args.validation_overfit_steps < 1:
+        parser.error("validation overfit steps must be positive")
     args.directory = args.directory or ROOT / "runs" / (
         "rank-sweep" if args.ranks is not None else f"rank-{args.rank}"
     )
@@ -300,6 +360,9 @@ def parse_args(argv=None):
 
 def main():
     args = parse_args()
+    launcher = notification_helpers()
+    settings = launcher.telegram_settings()
+    began = time.monotonic()
 
     def stop(signum, frame):
         raise KeyboardInterrupt("termination requested; rerun the same command to resume")
@@ -312,6 +375,18 @@ def main():
             pipeline(args)
     except (Exception, KeyboardInterrupt) as error:
         print(f"[pipeline] Stopped: {error}", file=sys.stderr, flush=True)
+        if settings:
+            try:
+                launcher.notify_stage(
+                    settings,
+                    failure_context(args),
+                    "stopped",
+                    time.monotonic() - began,
+                    f"Reason: {type(error).__name__}. "
+                    "Inspect pipeline.json and the console output.",
+                )
+            except Exception:
+                print("[telegram] Pipeline alert failed; pipeline exit unchanged.", file=sys.stderr)
         return 1
     return 0
 

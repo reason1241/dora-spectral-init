@@ -3,6 +3,7 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -249,6 +250,143 @@ def test_sweep_cli_and_single_rank_defaults():
     assert single.directory == pipeline.ROOT / "runs/rank-8"
 
 
+def write_overfit_failure(directory, steps):
+    pipeline.study.write_json(
+        directory / "validation.json",
+        {
+            "passed": False,
+            "gates": {"overfit_and_freeze": False},
+            "overfit": {"initial_nll": 1.0, "final_nll": 0.1862, "steps": steps},
+        },
+    )
+    pipeline.study.write_json(
+        directory / "criteria.json",
+        {
+            "criteria": {
+                "overfit_max_final_nll": 0.1,
+                "overfit_max_final_initial_ratio": 0.2,
+            }
+        },
+    )
+
+
+def test_more_overfit_updates_are_forwarded_on_fresh_retry_without_changing_the_study(setup):
+    args, calls, run = setup
+    commands = []
+
+    def fail(command, seconds):
+        if "dora_spectral.workflows.validation" in command:
+            commands.append(command)
+            path = Path(command[command.index("--directory") + 1])
+            write_overfit_failure(path, 100)
+            raise RuntimeError("worker exited with 1")
+        run(command, seconds)
+
+    with pytest.raises(RuntimeError, match="final NLL=0.1862.*requires final NLL < 0.1"):
+        pipeline.pipeline(args, fail)
+    assert commands[0][commands[0].index("--overfit-steps") + 1] == "100"
+    args.validation_overfit_steps = 200
+
+    def retry(command, seconds):
+        if "dora_spectral.workflows.validation" in command:
+            commands.append(command)
+        run(command, seconds)
+
+    pipeline.pipeline(args, retry)
+    assert commands[-1][commands[-1].index("--overfit-steps") + 1] == "200"
+    assert Path(commands[-1][commands[-1].index("--directory") + 1]).name == "validation-2"
+    assert (
+        pipeline.study.read_json(args.directory / "validation-1/validation.json")["passed"] is False
+    )
+    assert "validation_overfit_steps" not in yaml.safe_load(
+        (args.directory / "config.yaml").read_text()
+    )
+
+
+@pytest.mark.parametrize("ranks", [None, [8, 16]])
+def test_main_alerts_on_direct_validation_failure_with_rank_and_stage(setup, monkeypatch, ranks):
+    args, calls, run = setup
+    args.ranks = ranks
+    failing = 16 if ranks else 8
+    original = pipeline.pipeline
+    messages = []
+
+    def fail(command, seconds):
+        target = args.directory / f"rank-{failing}" if ranks else args.directory
+        if "dora_spectral.workflows.validation" in command and target / "validation-1" in command:
+            write_overfit_failure(target / "validation-1", 100)
+            raise RuntimeError("worker exited with 1")
+        run(command, seconds)
+
+    def launch(a, run=None, budget=None):
+        return original(a, fail, budget)
+
+    monkeypatch.setattr(pipeline, "parse_args", lambda: args)
+    monkeypatch.setattr(pipeline, "pipeline", launch)
+    monkeypatch.setattr(
+        pipeline,
+        "notification_helpers",
+        lambda: SimpleNamespace(
+            telegram_settings=lambda: ("test-token", "test-chat"),
+            notify_stage=lambda *message: messages.append(message),
+        ),
+    )
+    assert pipeline.main() == 1
+    assert len(messages) == 1
+    assert messages[0][1][0] == f"rank-{failing}/validate"
+    assert messages[0][2] == "stopped"
+    assert "RuntimeError" in messages[0][-1]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [RuntimeError("launch failed"), KeyboardInterrupt(), subprocess.TimeoutExpired("worker", 10)],
+)
+def test_pipeline_startup_interrupt_and_deadline_failures_alert_without_masking_result(
+    setup, monkeypatch, error, capsys
+):
+    args, _, _ = setup
+    messages = []
+
+    def fail(a):
+        raise error
+
+    def notify(*message):
+        messages.append(message)
+        raise OSError("secret-test-token")
+
+    monkeypatch.setattr(pipeline, "parse_args", lambda: args)
+    monkeypatch.setattr(pipeline, "pipeline", fail)
+    monkeypatch.setattr(
+        pipeline,
+        "notification_helpers",
+        lambda: SimpleNamespace(
+            telegram_settings=lambda: ("test-token", "test-chat"),
+            notify_stage=notify,
+        ),
+    )
+    assert pipeline.main() == 1
+    assert len(messages) == 1
+    assert "secret-test-token" not in capsys.readouterr().err
+
+
+def test_main_without_credentials_does_not_send_alert(setup, monkeypatch):
+    args, _, _ = setup
+    monkeypatch.setattr(pipeline, "parse_args", lambda: args)
+    monkeypatch.setattr(
+        pipeline, "pipeline", lambda a: (_ for _ in ()).throw(RuntimeError("failed"))
+    )
+    monkeypatch.setattr(
+        pipeline,
+        "notification_helpers",
+        lambda: SimpleNamespace(
+            telegram_settings=lambda: None,
+            notify_stage=lambda *a: pytest.fail("unexpected notification"),
+        ),
+    )
+    assert pipeline.main() == 1
+
+
 @pytest.mark.parametrize(
     "options",
     [
@@ -260,6 +398,7 @@ def test_sweep_cli_and_single_rank_defaults():
         ["--ranks", "8", "0"],
         ["--ranks"],
         ["--rank", "8", "--ranks", "16", "32"],
+        ["--rank", "8", "--validation-overfit-steps", "0"],
     ],
 )
 def test_invalid_options(options):

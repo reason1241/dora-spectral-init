@@ -34,10 +34,11 @@ def setup(tmp_path, monkeypatch):
         else:
             stage = command[4]
             if stage == "init":
-                config = yaml.safe_load((args.directory / "config.yaml").read_text())
-                study_dir = args.directory / "study"
+                config = yaml.safe_load(Path(command[command.index("--config") + 1]).read_text())
+                study_dir = Path(command[command.index("--directory") + 1])
+                data = command[command.index("--data") + 1]
                 pipeline.study.write_json(study_dir / "study.json", {
-                    "config": config, "data": str((args.directory / "data").resolve()),
+                    "config": config, "data": data,
                     "source_sha256": pipeline.study.sources(),
                     "versions": pipeline.study.versions(),
                 })
@@ -178,9 +179,74 @@ def test_child_deadline_interrupts_and_reaps_worker():
         pipeline.run_command([sys.executable, "-c", "import time; time.sleep(30)"], 0.1)
 
 
+def test_rank_sweep_runs_sequentially_with_isolated_configs_and_resumes(setup):
+    args, calls, run = setup
+    args.ranks = [8, 16, 32]
+    args.config = pipeline.ROOT / "configs/rank_sensitivity.yaml"
+    pipeline.rank_sweep(args, run)
+    assert calls == list(pipeline.STAGES) * 3
+    for rank in args.ranks:
+        state = pipeline.study.read_json(args.directory / f"rank-{rank}/pipeline.json")
+        assert state["status"] == "complete"
+        assert state["plan"]["config"]["rank"] == rank
+        assert state["plan"]["config"]["search"]["learning_rates"] == [0.0001]
+    calls.clear()
+    pipeline.rank_sweep(args, run)
+    assert calls == []
+
+
+def test_sweep_stops_at_failed_rank_and_resumes_without_repeating_finished_ranks(setup):
+    args, calls, run = setup
+    args.ranks = [8, 16, 32]
+
+    def fail(command, seconds):
+        if "screen" in command and args.directory / "rank-16/study" in command:
+            raise RuntimeError("rank 16 worker failed")
+        run(command, seconds)
+
+    with pytest.raises(RuntimeError, match="rank 16 worker failed"):
+        pipeline.rank_sweep(args, fail)
+    assert not (args.directory / "rank-32").exists()
+    calls.clear()
+    pipeline.rank_sweep(args, run)
+    assert calls == list(pipeline.STAGES[pipeline.STAGES.index("screen"):]) + list(pipeline.STAGES)
+
+
+def test_sweep_shares_one_time_budget_across_ranks(setup, monkeypatch):
+    args, calls, run = setup
+    args.ranks = [8, 16]
+    args.wall_hours = 1
+    now = [0]
+    monkeypatch.setattr(pipeline.time, "monotonic", lambda: now[0])
+
+    def slow(command, seconds):
+        run(command, seconds)
+        if "analyze" in command:
+            now[0] = 3300
+
+    with pytest.raises(RuntimeError, match="allocation budget"):
+        pipeline.rank_sweep(args, slow)
+    assert calls == list(pipeline.STAGES)
+    state = pipeline.study.read_json(args.directory / "rank-16/pipeline.json")
+    assert state["status"] == "stopped"
+    assert state["completed"] == []
+
+
+def test_sweep_cli_and_single_rank_defaults():
+    args = pipeline.parse_args(["--ranks", "8", "16", "32"])
+    assert args.rank is None
+    assert args.ranks == [8, 16, 32]
+    assert args.directory == pipeline.ROOT / "runs/rank-sweep"
+    single = pipeline.parse_args(["--rank", "8"])
+    assert single.ranks is None
+    assert single.directory == pipeline.ROOT / "runs/rank-8"
+
+
 @pytest.mark.parametrize("options", [
     ["--rank", "0"], ["--rank", "-8"], ["--rank", "8", "--wall-hours", "nan"],
     ["--rank", "8", "--job-seconds", "120"],
+    ["--ranks", "8", "8"], ["--ranks", "8", "0"], ["--ranks"],
+    ["--rank", "8", "--ranks", "16", "32"],
 ])
 def test_invalid_options(options):
     with pytest.raises(SystemExit):

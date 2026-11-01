@@ -1,4 +1,4 @@
-"""Run and resume the complete study pipeline for one rank on an allocated GPU."""
+"""Run and resume complete study pipelines for one or several ranks on an allocated GPU."""
 
 import argparse
 import fcntl
@@ -55,7 +55,7 @@ def run_command(command, seconds):
             raise RuntimeError(f"command exited with {code}; inspect output and rerun to resume")
 
 
-def pipeline(args, run=run_command):
+def pipeline(args, run=run_command, budget=None):
     directory = args.directory.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     # Keep the lock inode: removing it would let another process bypass a held lock.
@@ -64,11 +64,11 @@ def pipeline(args, run=run_command):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise RuntimeError(f"another pipeline is running in {directory}") from error
-        execute(args, directory, run)
+        execute(args, directory, run, budget)
 
 
-def execute(args, directory, run):
-    budget = Allocation(args.wall_hours)
+def execute(args, directory, run, budget=None):
+    budget = budget if budget is not None else Allocation(args.wall_hours)
     config = yaml.safe_load(args.config.read_text())
     config["rank"] = args.rank
     validate_config(config)
@@ -171,12 +171,27 @@ def execute(args, directory, run):
     )
 
 
+def rank_sweep(args, run=run_command):
+    """Run ranks sequentially with separate evidence and one shared allocation budget."""
+    budget = Allocation(args.wall_hours)
+    for index, rank in enumerate(args.ranks, 1):
+        child = argparse.Namespace(**vars(args))
+        child.rank = rank
+        child.directory = args.directory / f"rank-{rank}"
+        print(f"[pipeline] Rank {index}/{len(args.ranks)}: {rank}", flush=True)
+        pipeline(child, run, budget)
+    print("[pipeline] All requested ranks complete.", flush=True)
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rank", type=int, required=True)
+    ranks = parser.add_mutually_exclusive_group(required=True)
+    ranks.add_argument("--rank", type=int, help="run one rank")
+    ranks.add_argument("--ranks", type=int, nargs="+", help="run these ranks sequentially")
     parser.add_argument("--config", type=Path, default=ROOT / "configs/experiment.yaml",
                         help="recipe to copy, overriding only rank (default: original LR × gamma)")
-    parser.add_argument("--directory", type=Path, help="default: runs/rank-N")
+    parser.add_argument("--directory", type=Path,
+                        help="single rank: runs/rank-N; rank sweep parent: runs/rank-sweep")
     parser.add_argument("--data", type=Path, help="optional compatible prepared-data directory")
     parser.add_argument("--wall-hours", type=float, default=16,
                         help="total budget for this invocation, below remaining GPU allocation")
@@ -185,14 +200,19 @@ def parse_args(argv=None):
     parser.add_argument("--target-hours", type=float, default=100, help="planning estimate only")
     parser.add_argument("--resamples", type=int, default=10000)
     args = parser.parse_args(argv)
-    if args.rank <= 0 or args.resamples <= 0:
-        parser.error("rank and resamples must be positive")
+    requested = args.ranks if args.ranks is not None else [args.rank]
+    if any(rank <= 0 for rank in requested) or args.resamples <= 0:
+        parser.error("ranks and resamples must be positive")
+    if len(set(requested)) != len(requested):
+        parser.error("ranks must be distinct")
     if any(not math.isfinite(value) or value <= 0
            for value in (args.wall_hours, args.target_hours)):
         parser.error("wall hours and target hours must be finite and positive")
     if args.job_seconds <= 120 or args.validation_seconds <= 120:
         parser.error("job seconds and validation seconds must exceed 120")
-    args.directory = args.directory or ROOT / "runs" / f"rank-{args.rank}"
+    args.directory = args.directory or ROOT / "runs" / (
+        "rank-sweep" if args.ranks is not None else f"rank-{args.rank}"
+    )
     return args
 
 
@@ -204,7 +224,10 @@ def main():
 
     signal.signal(signal.SIGTERM, stop)
     try:
-        pipeline(args)
+        if args.ranks is not None:
+            rank_sweep(args)
+        else:
+            pipeline(args)
     except (Exception, KeyboardInterrupt) as error:
         print(f"[pipeline] Stopped: {error}", file=sys.stderr, flush=True)
         return 1

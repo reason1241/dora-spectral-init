@@ -31,6 +31,17 @@ all study stages, and analysis in order, with separate files per rank. Repeat th
 command in a later allocation to resume. See the [automatic pipeline guide](docs/RUN_STUDY.md#automatic-pipeline-for-each-team-member)
 for recipes, time budgets, and output paths.
 
+To run several ranks sequentially with fixed LR/gamma and early development-loss measurements:
+
+```bash
+.venv/bin/python scripts/run_pipeline.py --ranks 4 8 16 32 \
+  --config configs/rank_sensitivity.yaml \
+  --directory runs/fixed-rank-sweep --wall-hours 16
+```
+
+The recipe uses base LR `1e-4` and gamma `1`; confirm these values before starting.
+All ranks share the invocation's time budget and resume with the same command.
+
 ## 1. Problem Statement
 
 LoRA is usually initialized randomly, while spectral methods initialize from singular directions of the pretrained weight matrix. However, spectral initialization changes both the update direction and potentially its scale, while DoRA changes how those updates are trained. An observed improvement could therefore come from pretrained structure, update scale, or the gradient rule. We test whether spectral initialization remains advantageous after independently tuning scale and learning rate, and whether that advantage differs between additive adaptation and DoRA. Exact versus detached DoRA is a secondary comparison.

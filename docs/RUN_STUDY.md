@@ -75,6 +75,35 @@ Individual stage commands remain available below for investigation. The pipeline
 its own new study; it does not adopt an existing manually run study directory. Existing
 optional Telegram stage alerts continue through `scripts/run_study.py`.
 
+### Run several ranks automatically with fixed settings
+
+The same launcher accepts `--ranks` in place of `--rank` and runs them sequentially on
+the allocated GPU. The supplied rank-sensitivity recipe fixes gamma at 1 and the base
+learning rate at `1e-4` for all ranks and conditions (gamma is unused by L0/D0). The
+warmup/cosine schedule remains active. Agree on the recipe values before launching.
+
+```bash
+.venv/bin/python scripts/run_pipeline.py --ranks 4 8 16 32 \
+  --config configs/rank_sensitivity.yaml \
+  --directory runs/fixed-rank-sweep --wall-hours 16
+```
+
+Each rank completes the full pipeline before the next starts. Evidence and checkpoints
+are isolated under `runs/fixed-rank-sweep/rank-4/`, `rank-8/`, etc. The **whole sweep
+shares the 16-hour invocation budget**. Failures stop the sweep; rerun the same command
+to skip finished ranks/stages and resume unfinished work in the next allocation. This
+does not submit scheduler jobs or guarantee that every rank fits into one allocation.
+Each study still has eight conditions and three fresh confirmation seeds; screening and
+promotion each have only one setting per condition. Pilot/validation/mechanism diagnostics
+retain their prescribed settings. The launcher also accepts other recipes for rank sweeps;
+`--ranks` itself does not fix the search grid.
+
+The new recipe records development NLL during confirmation at optimizer steps
+`0, 10, 25, 50, 100, epochs, final` on the same 500 development examples. It adds no
+early answer generation; the standard epoch-end accuracy evaluations remain in place.
+The previous rank-8/rank-16 studies used empty tracking schedules, so they contain only
+epoch-end development NLL rather than these early measurements.
+
 ### Shared settings and condition names
 
 These are the current [configuration](../configs/experiment.yaml) and [runner](../src/dora_spectral/workflows/study.py) defaults;
@@ -100,6 +129,22 @@ initial product is subtracted so every arm starts at the base model's effective 
 Evaluation counts below refer to generated answers. Selection and epoch-end pilot/development answer NLL
 (negative log-likelihood) use the full corresponding 500-example split. Additional tracked
 measurements use the fixed prefixes configured below.
+
+An **epoch** is one pass through the training set; an **optimizer step** updates the
+adapter parameters using a batch of up to 32 examples, accumulated in microbatches of 4.
+For the completed rank-8 study, all 6,473 training examples were retained:
+`ceil(6473 / 32) = 203` steps per epoch. Thus the three-epoch confirmation endpoints
+are steps 203, 406, and 609. A 100-step pilot/diagnostic run is less than one epoch;
+it is not 100 epochs. Actual epoch boundaries are calculated from the retained data.
+
+**Training loss** is answer-token NLL on the current training batch, computed for gradient
+updates; the examples change from step to step. **Development NLL** uses the same loss
+definition on the fixed held-out development set, with no gradient updates. Development
+is the validation set used to compare settings; the official test set is separate. Both
+NLL measurements score reference solution tokens with the reference prefix provided
+(teacher forcing), rather than grading a freely generated numerical answer. The separate
+500-example pilot split is held out for feasibility checks. The GPU *validation stage*
+checks implementation correctness and is distinct from the development/validation dataset.
 
 ## 1. Install and check
 

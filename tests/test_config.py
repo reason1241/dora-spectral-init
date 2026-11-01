@@ -3,7 +3,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from dora_spectral.workflows.config import resolve_steps, search_settings, validate_config
+from dora_spectral.workflows import study
+from dora_spectral.workflows.config import (
+    resolve_steps,
+    search_settings,
+    tracking_settings,
+    validate_config,
+)
 
 
 def test_original_recipe_keeps_the_original_grid():
@@ -37,3 +43,16 @@ def test_fixed_values_and_bad_schedule():
     config["tracking"]["accuracy"] = {"steps": [0], "examples": 501}
     with pytest.raises(ValueError, match="examples"):
         validate_config(config, 609, 203)
+
+
+def test_rank_sensitivity_recipe_fixes_both_grids_and_tracks_early_development_loss():
+    config = yaml.safe_load(Path("configs/rank_sensitivity.yaml").read_text())
+    validate_config(config, 609, 203)
+    settings = search_settings(config)
+    jobs = study.search_jobs({"config": config, "epoch_steps": 203, "tuning_seed": 10, **settings})
+    assert len(jobs) == 8
+    assert {job["learning_rate"] for job in jobs} == {0.0001}
+    assert {job["gamma"] for job in jobs} == {1.0}
+    schedule = tracking_settings(config, 609, 203)
+    assert schedule["loss"] == {"steps": [0, 10, 25, 50, 100, 203, 406, 609], "examples": 500}
+    assert schedule["accuracy"]["steps"] == []

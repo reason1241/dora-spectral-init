@@ -1,5 +1,5 @@
 {
-  "passed": false,
+  "passed": true,
   "config": {
     "model": "Qwen/Qwen2.5-1.5B",
     "model_revision": "8faed761d45a263340a0528343f099c05c9a4323",
@@ -98,7 +98,9 @@
   },
   "gates": {
     "initialization_and_gradients": true,
-    "overfit_and_freeze": false
+    "overfit_and_freeze": true,
+    "memory": true,
+    "checkpoint_resume": true
   },
   "baseline_pilot_nll": 0.8900562387652102,
   "baseline_generation": {
@@ -128,7 +130,7 @@
       "do_sample": false,
       "max_new_tokens": 512
     },
-    "seconds": 41.11562394897919
+    "seconds": 37.906463684979826
   },
   "gradient_checks": {
     "additive": {
@@ -161,8 +163,29 @@
   },
   "overfit": {
     "initial_nll": 0.8759285318023446,
-    "final_nll": 0.18647930561641873,
-    "steps": 100
+    "final_nll": 0.0048566268060804075,
+    "steps": 200
   },
-  "seconds": 168.15960063197417
+  "memory": {
+    "completed_steps": 1,
+    "seconds": 1.0579353700159118,
+    "phase_seconds": {
+      "diagnostics": 0.047889173962175846,
+      "training": 0.9247662010602653,
+      "checkpoint_io": 0.05615492898505181
+    },
+    "cumulative_examples": 32,
+    "cumulative_supervised_tokens": 8022,
+    "initial_nll": 1.2228391766548157,
+    "final_nll": 1.2228391766548157,
+    "peak_allocated_bytes": 12719946752,
+    "peak_reserved_bytes": 13507756032,
+    "active_tokens_per_second": 11254.940838040904,
+    "padded_tokens_per_second": 12170.87580671997,
+    "clipping_fraction": 1.0,
+    "device_total_bytes": 85064286208,
+    "free_after_bytes": 70454673408,
+    "longest_tokens": 446
+  },
+  "seconds": 226.00737628899515
 }

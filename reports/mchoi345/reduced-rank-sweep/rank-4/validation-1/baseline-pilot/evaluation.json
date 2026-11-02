@@ -25,5 +25,5 @@
     "do_sample": false,
     "max_new_tokens": 512
   },
-  "seconds": 41.11562394897919
+  "seconds": 37.906463684979826
 }

@@ -1,0 +1,53 @@
+{
+  "study_sha256": "1395fff603b588605e4f4891db6bef34d868b11475c8ed554e74eedeef7288cb",
+  "winners": {
+    "A-S": {
+      "condition": "A-S",
+      "learning_rate": 0.0001,
+      "gamma": 1.0
+    },
+    "A-R": {
+      "condition": "A-R",
+      "learning_rate": 0.0001,
+      "gamma": 1.0
+    },
+    "D-S": {
+      "condition": "D-S",
+      "learning_rate": 0.0001,
+      "gamma": 1.0
+    },
+    "D-R": {
+      "condition": "D-R",
+      "learning_rate": 0.0001,
+      "gamma": 1.0
+    }
+  },
+  "full_run_finalists": [],
+  "boundaries": {
+    "A-S": {
+      "lr_boundary": false,
+      "lr_fixed": true,
+      "gamma_fixed": true,
+      "gamma_boundary": false
+    },
+    "A-R": {
+      "lr_boundary": false,
+      "lr_fixed": true,
+      "gamma_fixed": true,
+      "gamma_boundary": false
+    },
+    "D-S": {
+      "lr_boundary": false,
+      "lr_fixed": true,
+      "gamma_fixed": true,
+      "gamma_boundary": false
+    },
+    "D-R": {
+      "lr_boundary": false,
+      "lr_fixed": true,
+      "gamma_fixed": true,
+      "gamma_boundary": false
+    }
+  },
+  "scope": "fixed settings specified before confirmation; no hyperparameter search"
+}

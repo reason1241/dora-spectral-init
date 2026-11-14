@@ -1,0 +1,37 @@
+{
+  "started_at": "2026-11-04T00:13:43.469949+00:00",
+  "status": "complete",
+  "environment": {
+    "user": "mchoi345",
+    "python": "3.11.15 (main, Mar 10 2026, 18:16:52) [Clang 21.1.4 ]",
+    "executable": "/storage/ice1/1/3/mchoi345/cs6222-SMR/dora-spectral-init/.venv/bin/python",
+    "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+    "hostname": "atl1-1-03-013-3-0.pace.gatech.edu",
+    "git_commit": "4482161c133fd4bfeee76711bb6e67b50ee82512",
+    "git_tracked_changes": "",
+    "packages": {
+      "torch": "2.6.0+cu126",
+      "transformers": "4.57.6",
+      "peft": "0.18.1",
+      "datasets": "3.6.0"
+    },
+    "gpus": "NVIDIA H100 80GB HBM3, GPU-3a8b375d-a238-92f1-286b-d038d26ee9d8, 81559, 615.71.09"
+  },
+  "target_steps": 609,
+  "split": "development",
+  "evaluation_count": 500,
+  "phase_seconds": {
+    "model_loading": 0.6630139420012711,
+    "initialization": 0.6363845330051845,
+    "diagnostics": 0.05447639216436073,
+    "training": 148.3864518990158,
+    "checkpoint_io": 1.9697656339849345,
+    "tracking_answer_nll": 0,
+    "training_overhead": 7.615231313830009,
+    "answer_nll": 4.635810958003276,
+    "generation": 610.9307065479952,
+    "tracking_endpoint": 0.025385774992173538
+  },
+  "seconds": 775.5227635740011,
+  "finished_at": "2026-11-04T00:26:38.992684+00:00"
+}

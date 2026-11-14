@@ -1,0 +1,29 @@
+[evaluation] A-S-s0: evaluation will generate 16 answers after training.
+`torch_dtype` is deprecated! Use `dtype` instead!
+A-S-s0: step 1/20, NLL 0.8953
+A-S-s0: step 2/20, NLL 1.0118
+A-S-s0: step 3/20, NLL 0.8564
+A-S-s0: step 4/20, NLL 0.9376
+A-S-s0: step 5/20, NLL 0.7329
+A-S-s0: step 6/20, NLL 0.7010
+A-S-s0: step 7/20, NLL 0.6101
+A-S-s0: step 8/20, NLL 0.5364
+A-S-s0: step 9/20, NLL 0.5227
+A-S-s0: step 10/20, NLL 0.4542
+A-S-s0: step 11/20, NLL 0.5012
+A-S-s0: step 12/20, NLL 0.5561
+A-S-s0: step 13/20, NLL 0.4699
+A-S-s0: step 14/20, NLL 0.5138
+A-S-s0: step 15/20, NLL 0.5254
+A-S-s0: step 16/20, NLL 0.3701
+A-S-s0: step 17/20, NLL 0.4891
+A-S-s0: step 18/20, NLL 0.4393
+A-S-s0: step 19/20, NLL 0.4811
+A-S-s0: step 20/20, NLL 0.4570
+[evaluation] A-S-s0: training/checkpoint saved; evaluating answer NLL, then generating answers.
+[evaluation] A-S-s0: generated 4/16 answers (25.0%).
+[evaluation] A-S-s0: generated 8/16 answers (50.0%).
+[evaluation] A-S-s0: generated 12/16 answers (75.0%).
+Experiment evidence: /storage/ice1/1/3/mchoi345/cs6222-SMR/dora-spectral-init/reports/mchoi345/reduced-rank-sweep/rank-32/study/pilot/A-S-s0
+[evaluation] A-S-s0: generated 16/16 answers (100.0%).
+[evaluation] A-S-s0: evaluation saved; exporting evidence...

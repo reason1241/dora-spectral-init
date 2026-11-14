@@ -16,11 +16,25 @@ import yaml
 from dora_spectral.common.provenance import source_hashes
 from dora_spectral.common.streams import STREAM_VERSION
 from dora_spectral.reporting.export import environment, export_run, utc_now
-from dora_spectral.workflows.config import search_settings, tracking_settings, validate_config
+from dora_spectral.workflows.config import (
+    DEFAULT_CONDITIONS,
+    condition_settings,
+    search_settings,
+    study_mode,
+    tracking_settings,
+    validate_config,
+)
 
-CONDITIONS = ("A-S", "A-R", "D-S", "D-R", "E-S", "E-R", "L0", "D0")
+CONDITIONS = DEFAULT_CONDITIONS
 CONTROLLED = CONDITIONS[:6]
 DORA = ("D-S", "D-R", "E-S", "E-R")
+
+
+def study_conditions(manifest):
+    configured = condition_settings(manifest["config"])
+    if manifest.get("conditions", configured) != configured:
+        raise ValueError("study conditions differ from the saved configuration")
+    return configured
 
 
 def read_json(path):
@@ -66,6 +80,8 @@ def immutable_json(path, value):
 
 def read_study(directory, check_source=True, check_versions=False):
     manifest = read_json(directory / "study.json")
+    study_conditions(manifest)
+    study_mode(manifest["config"])
     if check_source and manifest["source_sha256"] != sources():
         raise ValueError("study source changed; keep the frozen code or create a new study")
     if check_versions and manifest["versions"] != versions():
@@ -115,7 +131,7 @@ def initialize(args):
         "validation_sha256": sha(args.validation / "validation.json"),
         "source_sha256": sources(),
         "versions": versions(),
-        "conditions": list(CONDITIONS),
+        "conditions": condition_settings(config),
         "epoch_steps": epoch,
         "horizon": epoch * 3,
         "tuning_seed": 10,
@@ -188,8 +204,10 @@ def candidate_name(condition, gamma, lr, seed):
 
 
 def search_jobs(manifest):
+    if study_mode(manifest["config"]) == "fixed":
+        return []
     jobs = []
-    for condition in CONDITIONS:
+    for condition in study_conditions(manifest):
         gammas = manifest["gammas"] if condition in CONTROLLED else [1.0]
         rates = (
             manifest["learning_rates"]
@@ -338,9 +356,12 @@ def ranking(row):
 
 
 def promotions(directory, manifest):
+    if study_mode(manifest["config"]) == "fixed":
+        immutable_json(directory / "promotions.json", [])
+        return []
     results = metrics_for(directory, manifest, search_jobs(manifest))
     promoted = []
-    for condition in CONDITIONS:
+    for condition in study_conditions(manifest):
         rows = [row for row in results if row["condition"] == condition]
         if condition in CONTROLLED:
             chosen = [
@@ -368,9 +389,22 @@ def promotions(directory, manifest):
 def selection(directory, manifest):
     if (directory / "test-opened.json").exists():
         raise ValueError("selection is closed after official-test access")
-    results = metrics_for(directory, manifest, read_json(directory / "promotions.json"))
+    fixed = study_mode(manifest["config"]) == "fixed"
+    results = (
+        [] if fixed else metrics_for(directory, manifest, read_json(directory / "promotions.json"))
+    )
     winners = {}
-    for condition in CONDITIONS:
+    for condition in study_conditions(manifest):
+        if fixed:
+            controlled = condition in CONTROLLED
+            winners[condition] = {
+                "condition": condition,
+                "learning_rate": manifest[
+                    "learning_rates" if controlled else "baseline_learning_rates"
+                ][0],
+                "gamma": manifest["gammas"][0] if controlled else 1.0,
+            }
+            continue
         rows = [row for row in results if row["condition"] == condition]
         if not rows:
             raise ValueError(f"no full-run candidate for {condition}")
@@ -395,7 +429,11 @@ def selection(directory, manifest):
         "winners": winners,
         "full_run_finalists": results,
         "boundaries": boundaries,
-        "scope": "one tuning seed; bounded search; one-epoch screening can discard slow starters",
+        "scope": (
+            "fixed settings specified before confirmation; no hyperparameter search"
+            if fixed
+            else "one tuning seed; bounded search; one-epoch screening can discard slow starters"
+        ),
     }
     immutable_json(directory / "selection.json", value)
     immutable_json(
@@ -414,7 +452,7 @@ def confirmation_jobs(directory, manifest):
         raise ValueError("selection manifest changed")
     jobs = []
     for seed in manifest["confirmation_seeds"]:
-        for condition in CONDITIONS:
+        for condition in study_conditions(manifest):
             winner = selected["winners"][condition]
             for epoch, count in ((1, 128), (2, 128), (3, 500)):
                 jobs.append(
@@ -443,7 +481,7 @@ def test_jobs(directory, manifest):
     selected = read_json(directory / "selection.json")["winners"]
     jobs = [job("BASE", 0, 0, 1, 0, 1319, "test/BASE", split="test", kind="test")]
     for seed in manifest["confirmation_seeds"]:
-        for condition in CONDITIONS:
+        for condition in study_conditions(manifest):
             winner = selected[condition]
             jobs.append(
                 job(
@@ -481,6 +519,13 @@ def authorize_test(directory, manifest):
 
 
 def diagnostic_jobs(manifest):
+    active = study_conditions(manifest)
+    paired = {
+        condition
+        for suffix in ("S", "R")
+        if {f"E-{suffix}", f"D-{suffix}"}.issubset(active)
+        for condition in (f"E-{suffix}", f"D-{suffix}")
+    }
     return [
         job(
             condition,
@@ -494,6 +539,7 @@ def diagnostic_jobs(manifest):
             counterfactuals=True,
         )
         for condition in ("E-S", "E-R", "D-S", "D-R")
+        if condition in paired
     ]
 
 
@@ -587,12 +633,16 @@ def estimate(specification, rates):
 
 
 def remaining_seconds(directory, manifest, rates):
+    active = study_conditions(manifest)
+    fixed = study_mode(manifest["config"]) == "fixed"
     outstanding = [
         item
         for item in search_jobs(manifest)
         if not complete(directory, manifest, item) and not numerical_failure(directory, item)
     ]
-    if (directory / "promotions.json").exists():
+    if fixed:
+        pass  # Fixed settings launch no tuning-seed screening/promotion jobs.
+    elif (directory / "promotions.json").exists():
         outstanding += [
             item
             for item in read_json(directory / "promotions.json")
@@ -611,8 +661,9 @@ def remaining_seconds(directory, manifest, rates):
                 start=manifest["epoch_steps"],
             )
         ] * (
-            len(CONTROLLED) * len(manifest["gammas"])
-            + 2 * min(3, len(manifest["baseline_learning_rates"]))
+            sum(condition in CONTROLLED for condition in active) * len(manifest["gammas"])
+            + sum(condition not in CONTROLLED for condition in active)
+            * min(3, len(manifest["baseline_learning_rates"]))
         )
     if (directory / "selection.json").exists():
         outstanding += [
@@ -628,11 +679,11 @@ def remaining_seconds(directory, manifest, rates):
     else:
         outstanding += [
             job("pending", 0, 0, 0, manifest["epoch_steps"], count, "pending")
-            for _ in range(len(manifest["confirmation_seeds"]) * 8)
+            for _ in range(len(manifest["confirmation_seeds"]) * len(active))
             for count in (128, 128, 500)
         ]
         outstanding += [job("pending", 0, 0, 0, 0, 1319, "pending", kind="test")] * (
-            len(manifest["confirmation_seeds"]) * 8 + 1
+            len(manifest["confirmation_seeds"]) * len(active) + 1
         )
     outstanding += [
         item for item in diagnostic_jobs(manifest) if not complete(directory, manifest, item)
@@ -643,7 +694,7 @@ def remaining_seconds(directory, manifest, rates):
     endpoints = {
         manifest["epoch_steps"] * epoch: count for epoch, count in ((1, 128), (2, 128), (3, 500))
     }
-    for condition in CONDITIONS:
+    for condition in active:
         for seed in manifest["confirmation_seeds"]:
             root = directory / f"confirmation/{condition}-s{seed}/tracking"
             for name, options in tracking.items():
@@ -686,7 +737,8 @@ def freeze(directory, manifest):
         "target_exceeded": spent + forecast > manifest["target_hours"],
         "runtime_target_enforced": False,
         "scope": (
-            "Eight-condition study at the configured rank and scales; extra tracking "
+            f"{len(study_conditions(manifest))}-condition study at the configured rank and scales; "
+            "extra tracking "
             "generation and loss are estimated; checkpoint/probe overhead is approximate."
         ),
     }
@@ -815,12 +867,12 @@ def pilot(args, manifest):
             f"pilot/{condition}-s{seed}",
             split="pilot",
         )
-        for condition in CONDITIONS
+        for condition in study_conditions(manifest)
         for seed in ((0, 1, 2) if condition in DORA else (0,))
     ]
     run_jobs(args, manifest, jobs, "pilot")
     durations = {}
-    for condition in CONDITIONS:
+    for condition in study_conditions(manifest):
         rows = [
             read_json(args.directory / item["directory"] / "training-summary.json")
             for item in jobs

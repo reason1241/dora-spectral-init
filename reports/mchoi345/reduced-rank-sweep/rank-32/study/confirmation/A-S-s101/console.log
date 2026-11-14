@@ -1,0 +1,813 @@
+[evaluation] A-S-s101: evaluation will generate 128 answers after training.
+`torch_dtype` is deprecated! Use `dtype` instead!
+A-S-s101: step 1/10, NLL 0.9114
+A-S-s101: step 2/10, NLL 0.9046
+A-S-s101: step 3/10, NLL 0.8274
+A-S-s101: step 4/10, NLL 0.7623
+A-S-s101: step 5/10, NLL 0.6827
+A-S-s101: step 6/10, NLL 0.6996
+A-S-s101: step 7/10, NLL 0.6386
+A-S-s101: step 8/10, NLL 0.6269
+A-S-s101: step 9/10, NLL 0.5479
+A-S-s101: step 10/10, NLL 0.5814
+A-S-s101: step 11/25, NLL 0.4601
+A-S-s101: step 12/25, NLL 0.5357
+A-S-s101: step 13/25, NLL 0.4728
+A-S-s101: step 14/25, NLL 0.4365
+A-S-s101: step 15/25, NLL 0.5097
+A-S-s101: step 16/25, NLL 0.4525
+A-S-s101: step 17/25, NLL 0.5729
+A-S-s101: step 18/25, NLL 0.4860
+A-S-s101: step 19/25, NLL 0.5065
+A-S-s101: step 20/25, NLL 0.4565
+A-S-s101: step 21/25, NLL 0.4226
+A-S-s101: step 22/25, NLL 0.5461
+A-S-s101: step 23/25, NLL 0.4390
+A-S-s101: step 24/25, NLL 0.4408
+A-S-s101: step 25/25, NLL 0.4535
+A-S-s101: step 26/50, NLL 0.4783
+A-S-s101: step 27/50, NLL 0.4488
+A-S-s101: step 28/50, NLL 0.4936
+A-S-s101: step 29/50, NLL 0.4012
+A-S-s101: step 30/50, NLL 0.4707
+A-S-s101: step 31/50, NLL 0.4753
+A-S-s101: step 32/50, NLL 0.4778
+A-S-s101: step 33/50, NLL 0.4259
+A-S-s101: step 34/50, NLL 0.4783
+A-S-s101: step 35/50, NLL 0.4629
+A-S-s101: step 36/50, NLL 0.5009
+A-S-s101: step 37/50, NLL 0.3760
+A-S-s101: step 38/50, NLL 0.4118
+A-S-s101: step 39/50, NLL 0.4662
+A-S-s101: step 40/50, NLL 0.3699
+A-S-s101: step 41/50, NLL 0.4283
+A-S-s101: step 42/50, NLL 0.4396
+A-S-s101: step 43/50, NLL 0.3604
+A-S-s101: step 44/50, NLL 0.3938
+A-S-s101: step 45/50, NLL 0.5258
+A-S-s101: step 46/50, NLL 0.4596
+A-S-s101: step 47/50, NLL 0.4783
+A-S-s101: step 48/50, NLL 0.3640
+A-S-s101: step 49/50, NLL 0.5027
+A-S-s101: step 50/50, NLL 0.4183
+A-S-s101: step 51/100, NLL 0.4548
+A-S-s101: step 52/100, NLL 0.4612
+A-S-s101: step 53/100, NLL 0.3373
+A-S-s101: step 54/100, NLL 0.4361
+A-S-s101: step 55/100, NLL 0.4494
+A-S-s101: step 56/100, NLL 0.5065
+A-S-s101: step 57/100, NLL 0.4442
+A-S-s101: step 58/100, NLL 0.3869
+A-S-s101: step 59/100, NLL 0.4609
+A-S-s101: step 60/100, NLL 0.3974
+A-S-s101: step 61/100, NLL 0.4288
+A-S-s101: step 62/100, NLL 0.4923
+A-S-s101: step 63/100, NLL 0.5075
+A-S-s101: step 64/100, NLL 0.4459
+A-S-s101: step 65/100, NLL 0.4288
+A-S-s101: step 66/100, NLL 0.4329
+A-S-s101: step 67/100, NLL 0.4479
+A-S-s101: step 68/100, NLL 0.4802
+A-S-s101: step 69/100, NLL 0.3566
+A-S-s101: step 70/100, NLL 0.4906
+A-S-s101: step 71/100, NLL 0.3908
+A-S-s101: step 72/100, NLL 0.4964
+A-S-s101: step 73/100, NLL 0.3889
+A-S-s101: step 74/100, NLL 0.4228
+A-S-s101: step 75/100, NLL 0.4254
+A-S-s101: step 76/100, NLL 0.4196
+A-S-s101: step 77/100, NLL 0.3995
+A-S-s101: step 78/100, NLL 0.4949
+A-S-s101: step 79/100, NLL 0.4654
+A-S-s101: step 80/100, NLL 0.4437
+A-S-s101: step 81/100, NLL 0.4126
+A-S-s101: step 82/100, NLL 0.4362
+A-S-s101: step 83/100, NLL 0.4676
+A-S-s101: step 84/100, NLL 0.3671
+A-S-s101: step 85/100, NLL 0.4603
+A-S-s101: step 86/100, NLL 0.4057
+A-S-s101: step 87/100, NLL 0.4213
+A-S-s101: step 88/100, NLL 0.3886
+A-S-s101: step 89/100, NLL 0.4796
+A-S-s101: step 90/100, NLL 0.4684
+A-S-s101: step 91/100, NLL 0.3852
+A-S-s101: step 92/100, NLL 0.3982
+A-S-s101: step 93/100, NLL 0.3739
+A-S-s101: step 94/100, NLL 0.3867
+A-S-s101: step 95/100, NLL 0.4002
+A-S-s101: step 96/100, NLL 0.4107
+A-S-s101: step 97/100, NLL 0.4026
+A-S-s101: step 98/100, NLL 0.4378
+A-S-s101: step 99/100, NLL 0.4553
+A-S-s101: step 100/100, NLL 0.4499
+A-S-s101: step 101/203, NLL 0.4977
+A-S-s101: step 102/203, NLL 0.3880
+A-S-s101: step 103/203, NLL 0.4486
+A-S-s101: step 104/203, NLL 0.4696
+A-S-s101: step 105/203, NLL 0.4301
+A-S-s101: step 106/203, NLL 0.4288
+A-S-s101: step 107/203, NLL 0.4611
+A-S-s101: step 108/203, NLL 0.4111
+A-S-s101: step 109/203, NLL 0.4945
+A-S-s101: step 110/203, NLL 0.5345
+A-S-s101: step 111/203, NLL 0.4159
+A-S-s101: step 112/203, NLL 0.4419
+A-S-s101: step 113/203, NLL 0.4756
+A-S-s101: step 114/203, NLL 0.4304
+A-S-s101: step 115/203, NLL 0.3939
+A-S-s101: step 116/203, NLL 0.3843
+A-S-s101: step 117/203, NLL 0.4247
+A-S-s101: step 118/203, NLL 0.3966
+A-S-s101: step 119/203, NLL 0.4602
+A-S-s101: step 120/203, NLL 0.4071
+A-S-s101: step 121/203, NLL 0.4246
+A-S-s101: step 122/203, NLL 0.3319
+A-S-s101: step 123/203, NLL 0.4449
+A-S-s101: step 124/203, NLL 0.4437
+A-S-s101: step 125/203, NLL 0.4832
+A-S-s101: step 126/203, NLL 0.4567
+A-S-s101: step 127/203, NLL 0.4914
+A-S-s101: step 128/203, NLL 0.5044
+A-S-s101: step 129/203, NLL 0.4114
+A-S-s101: step 130/203, NLL 0.4389
+A-S-s101: step 131/203, NLL 0.4793
+A-S-s101: step 132/203, NLL 0.4052
+A-S-s101: step 133/203, NLL 0.4440
+A-S-s101: step 134/203, NLL 0.4166
+A-S-s101: step 135/203, NLL 0.4244
+A-S-s101: step 136/203, NLL 0.4342
+A-S-s101: step 137/203, NLL 0.4564
+A-S-s101: step 138/203, NLL 0.4221
+A-S-s101: step 139/203, NLL 0.3752
+A-S-s101: step 140/203, NLL 0.4728
+A-S-s101: step 141/203, NLL 0.4370
+A-S-s101: step 142/203, NLL 0.4609
+A-S-s101: step 143/203, NLL 0.4048
+A-S-s101: step 144/203, NLL 0.4147
+A-S-s101: step 145/203, NLL 0.4420
+A-S-s101: step 146/203, NLL 0.4217
+A-S-s101: step 147/203, NLL 0.4431
+A-S-s101: step 148/203, NLL 0.4980
+A-S-s101: step 149/203, NLL 0.4139
+A-S-s101: step 150/203, NLL 0.3830
+A-S-s101: step 151/203, NLL 0.3957
+A-S-s101: step 152/203, NLL 0.4332
+A-S-s101: step 153/203, NLL 0.4214
+A-S-s101: step 154/203, NLL 0.4160
+A-S-s101: step 155/203, NLL 0.4328
+A-S-s101: step 156/203, NLL 0.4902
+A-S-s101: step 157/203, NLL 0.4053
+A-S-s101: step 158/203, NLL 0.4829
+A-S-s101: step 159/203, NLL 0.4360
+A-S-s101: step 160/203, NLL 0.4606
+A-S-s101: step 161/203, NLL 0.3722
+A-S-s101: step 162/203, NLL 0.3764
+A-S-s101: step 163/203, NLL 0.4992
+A-S-s101: step 164/203, NLL 0.4213
+A-S-s101: step 165/203, NLL 0.3946
+A-S-s101: step 166/203, NLL 0.4978
+A-S-s101: step 167/203, NLL 0.4692
+A-S-s101: step 168/203, NLL 0.4444
+A-S-s101: step 169/203, NLL 0.4846
+A-S-s101: step 170/203, NLL 0.4343
+A-S-s101: step 171/203, NLL 0.3928
+A-S-s101: step 172/203, NLL 0.3951
+A-S-s101: step 173/203, NLL 0.4850
+A-S-s101: step 174/203, NLL 0.4696
+A-S-s101: step 175/203, NLL 0.4476
+A-S-s101: step 176/203, NLL 0.4300
+A-S-s101: step 177/203, NLL 0.4608
+A-S-s101: step 178/203, NLL 0.4264
+A-S-s101: step 179/203, NLL 0.3762
+A-S-s101: step 180/203, NLL 0.4851
+A-S-s101: step 181/203, NLL 0.4433
+A-S-s101: step 182/203, NLL 0.3489
+A-S-s101: step 183/203, NLL 0.4206
+A-S-s101: step 184/203, NLL 0.5190
+A-S-s101: step 185/203, NLL 0.4227
+A-S-s101: step 186/203, NLL 0.3837
+A-S-s101: step 187/203, NLL 0.4193
+A-S-s101: step 188/203, NLL 0.3694
+A-S-s101: step 189/203, NLL 0.5141
+A-S-s101: step 190/203, NLL 0.3979
+A-S-s101: step 191/203, NLL 0.4595
+A-S-s101: step 192/203, NLL 0.3870
+A-S-s101: step 193/203, NLL 0.4366
+A-S-s101: step 194/203, NLL 0.4587
+A-S-s101: step 195/203, NLL 0.3905
+A-S-s101: step 196/203, NLL 0.4232
+A-S-s101: step 197/203, NLL 0.4221
+A-S-s101: step 198/203, NLL 0.4261
+A-S-s101: step 199/203, NLL 0.4020
+A-S-s101: step 200/203, NLL 0.4397
+A-S-s101: step 201/203, NLL 0.3901
+A-S-s101: step 202/203, NLL 0.4031
+A-S-s101: step 203/203, NLL 0.3495
+[evaluation] A-S-s101: training/checkpoint saved; evaluating answer NLL, then generating answers.
+[evaluation] A-S-s101: generated 4/128 answers (3.1%).
+[evaluation] A-S-s101: generated 8/128 answers (6.2%).
+[evaluation] A-S-s101: generated 12/128 answers (9.4%).
+[evaluation] A-S-s101: generated 16/128 answers (12.5%).
+[evaluation] A-S-s101: generated 20/128 answers (15.6%).
+[evaluation] A-S-s101: generated 24/128 answers (18.8%).
+[evaluation] A-S-s101: generated 28/128 answers (21.9%).
+[evaluation] A-S-s101: generated 32/128 answers (25.0%).
+[evaluation] A-S-s101: generated 36/128 answers (28.1%).
+[evaluation] A-S-s101: generated 40/128 answers (31.2%).
+[evaluation] A-S-s101: generated 44/128 answers (34.4%).
+[evaluation] A-S-s101: generated 48/128 answers (37.5%).
+[evaluation] A-S-s101: generated 52/128 answers (40.6%).
+[evaluation] A-S-s101: generated 56/128 answers (43.8%).
+[evaluation] A-S-s101: generated 60/128 answers (46.9%).
+[evaluation] A-S-s101: generated 64/128 answers (50.0%).
+[evaluation] A-S-s101: generated 68/128 answers (53.1%).
+[evaluation] A-S-s101: generated 72/128 answers (56.2%).
+[evaluation] A-S-s101: generated 76/128 answers (59.4%).
+[evaluation] A-S-s101: generated 80/128 answers (62.5%).
+[evaluation] A-S-s101: generated 84/128 answers (65.6%).
+[evaluation] A-S-s101: generated 88/128 answers (68.8%).
+[evaluation] A-S-s101: generated 92/128 answers (71.9%).
+[evaluation] A-S-s101: generated 96/128 answers (75.0%).
+[evaluation] A-S-s101: generated 100/128 answers (78.1%).
+[evaluation] A-S-s101: generated 104/128 answers (81.2%).
+[evaluation] A-S-s101: generated 108/128 answers (84.4%).
+[evaluation] A-S-s101: generated 112/128 answers (87.5%).
+[evaluation] A-S-s101: generated 116/128 answers (90.6%).
+[evaluation] A-S-s101: generated 120/128 answers (93.8%).
+[evaluation] A-S-s101: generated 124/128 answers (96.9%).
+Experiment evidence: /storage/ice1/1/3/mchoi345/cs6222-SMR/dora-spectral-init/reports/mchoi345/reduced-rank-sweep/rank-32/study/confirmation/A-S-s101
+[evaluation] A-S-s101: generated 128/128 answers (100.0%).
+[evaluation] A-S-s101: evaluation saved; exporting evidence...
+[evaluation] A-S-s101: evaluation will generate 128 answers after training.
+`torch_dtype` is deprecated! Use `dtype` instead!
+A-S-s101: step 204/406, NLL 0.4030
+A-S-s101: step 205/406, NLL 0.2833
+A-S-s101: step 206/406, NLL 0.3953
+A-S-s101: step 207/406, NLL 0.5177
+A-S-s101: step 208/406, NLL 0.4855
+A-S-s101: step 209/406, NLL 0.3616
+A-S-s101: step 210/406, NLL 0.4104
+A-S-s101: step 211/406, NLL 0.4218
+A-S-s101: step 212/406, NLL 0.4245
+A-S-s101: step 213/406, NLL 0.3939
+A-S-s101: step 214/406, NLL 0.3453
+A-S-s101: step 215/406, NLL 0.3664
+A-S-s101: step 216/406, NLL 0.3659
+A-S-s101: step 217/406, NLL 0.4386
+A-S-s101: step 218/406, NLL 0.3672
+A-S-s101: step 219/406, NLL 0.3845
+A-S-s101: step 220/406, NLL 0.3865
+A-S-s101: step 221/406, NLL 0.3932
+A-S-s101: step 222/406, NLL 0.3869
+A-S-s101: step 223/406, NLL 0.3496
+A-S-s101: step 224/406, NLL 0.3940
+A-S-s101: step 225/406, NLL 0.4641
+A-S-s101: step 226/406, NLL 0.4555
+A-S-s101: step 227/406, NLL 0.4450
+A-S-s101: step 228/406, NLL 0.3989
+A-S-s101: step 229/406, NLL 0.3806
+A-S-s101: step 230/406, NLL 0.3475
+A-S-s101: step 231/406, NLL 0.4090
+A-S-s101: step 232/406, NLL 0.3631
+A-S-s101: step 233/406, NLL 0.3242
+A-S-s101: step 234/406, NLL 0.3642
+A-S-s101: step 235/406, NLL 0.4404
+A-S-s101: step 236/406, NLL 0.4060
+A-S-s101: step 237/406, NLL 0.4150
+A-S-s101: step 238/406, NLL 0.4281
+A-S-s101: step 239/406, NLL 0.4009
+A-S-s101: step 240/406, NLL 0.4971
+A-S-s101: step 241/406, NLL 0.3845
+A-S-s101: step 242/406, NLL 0.3395
+A-S-s101: step 243/406, NLL 0.3565
+A-S-s101: step 244/406, NLL 0.4368
+A-S-s101: step 245/406, NLL 0.4058
+A-S-s101: step 246/406, NLL 0.3695
+A-S-s101: step 247/406, NLL 0.4051
+A-S-s101: step 248/406, NLL 0.4182
+A-S-s101: step 249/406, NLL 0.3924
+A-S-s101: step 250/406, NLL 0.3630
+A-S-s101: step 251/406, NLL 0.3780
+A-S-s101: step 252/406, NLL 0.3334
+A-S-s101: step 253/406, NLL 0.3960
+A-S-s101: step 254/406, NLL 0.3656
+A-S-s101: step 255/406, NLL 0.4526
+A-S-s101: step 256/406, NLL 0.4355
+A-S-s101: step 257/406, NLL 0.3790
+A-S-s101: step 258/406, NLL 0.3811
+A-S-s101: step 259/406, NLL 0.3752
+A-S-s101: step 260/406, NLL 0.4255
+A-S-s101: step 261/406, NLL 0.3510
+A-S-s101: step 262/406, NLL 0.3860
+A-S-s101: step 263/406, NLL 0.3475
+A-S-s101: step 264/406, NLL 0.4219
+A-S-s101: step 265/406, NLL 0.3936
+A-S-s101: step 266/406, NLL 0.4240
+A-S-s101: step 267/406, NLL 0.3827
+A-S-s101: step 268/406, NLL 0.3787
+A-S-s101: step 269/406, NLL 0.3722
+A-S-s101: step 270/406, NLL 0.4332
+A-S-s101: step 271/406, NLL 0.3825
+A-S-s101: step 272/406, NLL 0.3587
+A-S-s101: step 273/406, NLL 0.4443
+A-S-s101: step 274/406, NLL 0.3880
+A-S-s101: step 275/406, NLL 0.4163
+A-S-s101: step 276/406, NLL 0.3240
+A-S-s101: step 277/406, NLL 0.4211
+A-S-s101: step 278/406, NLL 0.3746
+A-S-s101: step 279/406, NLL 0.4669
+A-S-s101: step 280/406, NLL 0.4543
+A-S-s101: step 281/406, NLL 0.3514
+A-S-s101: step 282/406, NLL 0.3840
+A-S-s101: step 283/406, NLL 0.3738
+A-S-s101: step 284/406, NLL 0.4716
+A-S-s101: step 285/406, NLL 0.4104
+A-S-s101: step 286/406, NLL 0.4114
+A-S-s101: step 287/406, NLL 0.3943
+A-S-s101: step 288/406, NLL 0.4389
+A-S-s101: step 289/406, NLL 0.3985
+A-S-s101: step 290/406, NLL 0.4642
+A-S-s101: step 291/406, NLL 0.4495
+A-S-s101: step 292/406, NLL 0.3902
+A-S-s101: step 293/406, NLL 0.3861
+A-S-s101: step 294/406, NLL 0.3824
+A-S-s101: step 295/406, NLL 0.3782
+A-S-s101: step 296/406, NLL 0.4257
+A-S-s101: step 297/406, NLL 0.4226
+A-S-s101: step 298/406, NLL 0.3511
+A-S-s101: step 299/406, NLL 0.3871
+A-S-s101: step 300/406, NLL 0.4357
+A-S-s101: step 301/406, NLL 0.4388
+A-S-s101: step 302/406, NLL 0.3915
+A-S-s101: step 303/406, NLL 0.4180
+A-S-s101: step 304/406, NLL 0.3869
+A-S-s101: step 305/406, NLL 0.3927
+A-S-s101: step 306/406, NLL 0.4366
+A-S-s101: step 307/406, NLL 0.4125
+A-S-s101: step 308/406, NLL 0.4173
+A-S-s101: step 309/406, NLL 0.3308
+A-S-s101: step 310/406, NLL 0.4546
+A-S-s101: step 311/406, NLL 0.4199
+A-S-s101: step 312/406, NLL 0.4553
+A-S-s101: step 313/406, NLL 0.4385
+A-S-s101: step 314/406, NLL 0.3693
+A-S-s101: step 315/406, NLL 0.3780
+A-S-s101: step 316/406, NLL 0.3566
+A-S-s101: step 317/406, NLL 0.3748
+A-S-s101: step 318/406, NLL 0.4089
+A-S-s101: step 319/406, NLL 0.3808
+A-S-s101: step 320/406, NLL 0.3929
+A-S-s101: step 321/406, NLL 0.4042
+A-S-s101: step 322/406, NLL 0.3510
+A-S-s101: step 323/406, NLL 0.4352
+A-S-s101: step 324/406, NLL 0.4059
+A-S-s101: step 325/406, NLL 0.3620
+A-S-s101: step 326/406, NLL 0.3535
+A-S-s101: step 327/406, NLL 0.3539
+A-S-s101: step 328/406, NLL 0.4285
+A-S-s101: step 329/406, NLL 0.4433
+A-S-s101: step 330/406, NLL 0.3725
+A-S-s101: step 331/406, NLL 0.3826
+A-S-s101: step 332/406, NLL 0.4116
+A-S-s101: step 333/406, NLL 0.4085
+A-S-s101: step 334/406, NLL 0.4467
+A-S-s101: step 335/406, NLL 0.3436
+A-S-s101: step 336/406, NLL 0.3178
+A-S-s101: step 337/406, NLL 0.3933
+A-S-s101: step 338/406, NLL 0.4569
+A-S-s101: step 339/406, NLL 0.4238
+A-S-s101: step 340/406, NLL 0.4289
+A-S-s101: step 341/406, NLL 0.4302
+A-S-s101: step 342/406, NLL 0.3947
+A-S-s101: step 343/406, NLL 0.3678
+A-S-s101: step 344/406, NLL 0.4212
+A-S-s101: step 345/406, NLL 0.3991
+A-S-s101: step 346/406, NLL 0.3565
+A-S-s101: step 347/406, NLL 0.3845
+A-S-s101: step 348/406, NLL 0.3665
+A-S-s101: step 349/406, NLL 0.4488
+A-S-s101: step 350/406, NLL 0.3899
+A-S-s101: step 351/406, NLL 0.4108
+A-S-s101: step 352/406, NLL 0.3326
+A-S-s101: step 353/406, NLL 0.4633
+A-S-s101: step 354/406, NLL 0.3657
+A-S-s101: step 355/406, NLL 0.3739
+A-S-s101: step 356/406, NLL 0.4494
+A-S-s101: step 357/406, NLL 0.3204
+A-S-s101: step 358/406, NLL 0.3854
+A-S-s101: step 359/406, NLL 0.3685
+A-S-s101: step 360/406, NLL 0.4652
+A-S-s101: step 361/406, NLL 0.3726
+A-S-s101: step 362/406, NLL 0.3338
+A-S-s101: step 363/406, NLL 0.4003
+A-S-s101: step 364/406, NLL 0.4330
+A-S-s101: step 365/406, NLL 0.3891
+A-S-s101: step 366/406, NLL 0.4285
+A-S-s101: step 367/406, NLL 0.3691
+A-S-s101: step 368/406, NLL 0.3347
+A-S-s101: step 369/406, NLL 0.3927
+A-S-s101: step 370/406, NLL 0.3935
+A-S-s101: step 371/406, NLL 0.3974
+A-S-s101: step 372/406, NLL 0.3635
+A-S-s101: step 373/406, NLL 0.3691
+A-S-s101: step 374/406, NLL 0.4356
+A-S-s101: step 375/406, NLL 0.3929
+A-S-s101: step 376/406, NLL 0.4353
+A-S-s101: step 377/406, NLL 0.4238
+A-S-s101: step 378/406, NLL 0.4468
+A-S-s101: step 379/406, NLL 0.3543
+A-S-s101: step 380/406, NLL 0.3561
+A-S-s101: step 381/406, NLL 0.4207
+A-S-s101: step 382/406, NLL 0.4267
+A-S-s101: step 383/406, NLL 0.4611
+A-S-s101: step 384/406, NLL 0.3671
+A-S-s101: step 385/406, NLL 0.4176
+A-S-s101: step 386/406, NLL 0.4084
+A-S-s101: step 387/406, NLL 0.4306
+A-S-s101: step 388/406, NLL 0.3755
+A-S-s101: step 389/406, NLL 0.3933
+A-S-s101: step 390/406, NLL 0.3601
+A-S-s101: step 391/406, NLL 0.3936
+A-S-s101: step 392/406, NLL 0.3395
+A-S-s101: step 393/406, NLL 0.3377
+A-S-s101: step 394/406, NLL 0.3993
+A-S-s101: step 395/406, NLL 0.4298
+A-S-s101: step 396/406, NLL 0.4116
+A-S-s101: step 397/406, NLL 0.3576
+A-S-s101: step 398/406, NLL 0.3864
+A-S-s101: step 399/406, NLL 0.3962
+A-S-s101: step 400/406, NLL 0.3965
+A-S-s101: step 401/406, NLL 0.4035
+A-S-s101: step 402/406, NLL 0.4012
+A-S-s101: step 403/406, NLL 0.3997
+A-S-s101: step 404/406, NLL 0.3599
+A-S-s101: step 405/406, NLL 0.3946
+A-S-s101: step 406/406, NLL 0.3167
+[evaluation] A-S-s101: training/checkpoint saved; evaluating answer NLL, then generating answers.
+[evaluation] A-S-s101: generated 4/128 answers (3.1%).
+[evaluation] A-S-s101: generated 8/128 answers (6.2%).
+[evaluation] A-S-s101: generated 12/128 answers (9.4%).
+[evaluation] A-S-s101: generated 16/128 answers (12.5%).
+[evaluation] A-S-s101: generated 20/128 answers (15.6%).
+[evaluation] A-S-s101: generated 24/128 answers (18.8%).
+[evaluation] A-S-s101: generated 28/128 answers (21.9%).
+[evaluation] A-S-s101: generated 32/128 answers (25.0%).
+[evaluation] A-S-s101: generated 36/128 answers (28.1%).
+[evaluation] A-S-s101: generated 40/128 answers (31.2%).
+[evaluation] A-S-s101: generated 44/128 answers (34.4%).
+[evaluation] A-S-s101: generated 48/128 answers (37.5%).
+[evaluation] A-S-s101: generated 52/128 answers (40.6%).
+[evaluation] A-S-s101: generated 56/128 answers (43.8%).
+[evaluation] A-S-s101: generated 60/128 answers (46.9%).
+[evaluation] A-S-s101: generated 64/128 answers (50.0%).
+[evaluation] A-S-s101: generated 68/128 answers (53.1%).
+[evaluation] A-S-s101: generated 72/128 answers (56.2%).
+[evaluation] A-S-s101: generated 76/128 answers (59.4%).
+[evaluation] A-S-s101: generated 80/128 answers (62.5%).
+[evaluation] A-S-s101: generated 84/128 answers (65.6%).
+[evaluation] A-S-s101: generated 88/128 answers (68.8%).
+[evaluation] A-S-s101: generated 92/128 answers (71.9%).
+[evaluation] A-S-s101: generated 96/128 answers (75.0%).
+[evaluation] A-S-s101: generated 100/128 answers (78.1%).
+[evaluation] A-S-s101: generated 104/128 answers (81.2%).
+[evaluation] A-S-s101: generated 108/128 answers (84.4%).
+[evaluation] A-S-s101: generated 112/128 answers (87.5%).
+[evaluation] A-S-s101: generated 116/128 answers (90.6%).
+[evaluation] A-S-s101: generated 120/128 answers (93.8%).
+[evaluation] A-S-s101: generated 124/128 answers (96.9%).
+Experiment evidence: /storage/ice1/1/3/mchoi345/cs6222-SMR/dora-spectral-init/reports/mchoi345/reduced-rank-sweep/rank-32/study/confirmation/A-S-s101
+[evaluation] A-S-s101: generated 128/128 answers (100.0%).
+[evaluation] A-S-s101: evaluation saved; exporting evidence...
+[evaluation] A-S-s101: evaluation will generate 500 answers after training.
+`torch_dtype` is deprecated! Use `dtype` instead!
+A-S-s101: step 407/609, NLL 0.3703
+A-S-s101: step 408/609, NLL 0.3420
+A-S-s101: step 409/609, NLL 0.3153
+A-S-s101: step 410/609, NLL 0.4841
+A-S-s101: step 411/609, NLL 0.4175
+A-S-s101: step 412/609, NLL 0.3759
+A-S-s101: step 413/609, NLL 0.3631
+A-S-s101: step 414/609, NLL 0.3192
+A-S-s101: step 415/609, NLL 0.3491
+A-S-s101: step 416/609, NLL 0.3689
+A-S-s101: step 417/609, NLL 0.4237
+A-S-s101: step 418/609, NLL 0.4132
+A-S-s101: step 419/609, NLL 0.3854
+A-S-s101: step 420/609, NLL 0.4135
+A-S-s101: step 421/609, NLL 0.4364
+A-S-s101: step 422/609, NLL 0.3855
+A-S-s101: step 423/609, NLL 0.3045
+A-S-s101: step 424/609, NLL 0.4282
+A-S-s101: step 425/609, NLL 0.4226
+A-S-s101: step 426/609, NLL 0.2909
+A-S-s101: step 427/609, NLL 0.4011
+A-S-s101: step 428/609, NLL 0.3273
+A-S-s101: step 429/609, NLL 0.4181
+A-S-s101: step 430/609, NLL 0.3764
+A-S-s101: step 431/609, NLL 0.4288
+A-S-s101: step 432/609, NLL 0.3680
+A-S-s101: step 433/609, NLL 0.3185
+A-S-s101: step 434/609, NLL 0.3483
+A-S-s101: step 435/609, NLL 0.3276
+A-S-s101: step 436/609, NLL 0.4019
+A-S-s101: step 437/609, NLL 0.3414
+A-S-s101: step 438/609, NLL 0.3970
+A-S-s101: step 439/609, NLL 0.3905
+A-S-s101: step 440/609, NLL 0.4008
+A-S-s101: step 441/609, NLL 0.4052
+A-S-s101: step 442/609, NLL 0.4324
+A-S-s101: step 443/609, NLL 0.4272
+A-S-s101: step 444/609, NLL 0.4059
+A-S-s101: step 445/609, NLL 0.4165
+A-S-s101: step 446/609, NLL 0.3166
+A-S-s101: step 447/609, NLL 0.3534
+A-S-s101: step 448/609, NLL 0.3625
+A-S-s101: step 449/609, NLL 0.3132
+A-S-s101: step 450/609, NLL 0.3805
+A-S-s101: step 451/609, NLL 0.3597
+A-S-s101: step 452/609, NLL 0.3319
+A-S-s101: step 453/609, NLL 0.3671
+A-S-s101: step 454/609, NLL 0.4106
+A-S-s101: step 455/609, NLL 0.2982
+A-S-s101: step 456/609, NLL 0.3570
+A-S-s101: step 457/609, NLL 0.4149
+A-S-s101: step 458/609, NLL 0.3926
+A-S-s101: step 459/609, NLL 0.3697
+A-S-s101: step 460/609, NLL 0.3639
+A-S-s101: step 461/609, NLL 0.3564
+A-S-s101: step 462/609, NLL 0.3694
+A-S-s101: step 463/609, NLL 0.4079
+A-S-s101: step 464/609, NLL 0.3205
+A-S-s101: step 465/609, NLL 0.3699
+A-S-s101: step 466/609, NLL 0.3153
+A-S-s101: step 467/609, NLL 0.3587
+A-S-s101: step 468/609, NLL 0.3850
+A-S-s101: step 469/609, NLL 0.4029
+A-S-s101: step 470/609, NLL 0.3366
+A-S-s101: step 471/609, NLL 0.4305
+A-S-s101: step 472/609, NLL 0.3007
+A-S-s101: step 473/609, NLL 0.3699
+A-S-s101: step 474/609, NLL 0.3827
+A-S-s101: step 475/609, NLL 0.3851
+A-S-s101: step 476/609, NLL 0.3508
+A-S-s101: step 477/609, NLL 0.3926
+A-S-s101: step 478/609, NLL 0.4128
+A-S-s101: step 479/609, NLL 0.3922
+A-S-s101: step 480/609, NLL 0.3451
+A-S-s101: step 481/609, NLL 0.3485
+A-S-s101: step 482/609, NLL 0.4087
+A-S-s101: step 483/609, NLL 0.3789
+A-S-s101: step 484/609, NLL 0.3939
+A-S-s101: step 485/609, NLL 0.3725
+A-S-s101: step 486/609, NLL 0.3366
+A-S-s101: step 487/609, NLL 0.3644
+A-S-s101: step 488/609, NLL 0.3383
+A-S-s101: step 489/609, NLL 0.4243
+A-S-s101: step 490/609, NLL 0.3299
+A-S-s101: step 491/609, NLL 0.3852
+A-S-s101: step 492/609, NLL 0.3602
+A-S-s101: step 493/609, NLL 0.3691
+A-S-s101: step 494/609, NLL 0.3313
+A-S-s101: step 495/609, NLL 0.4110
+A-S-s101: step 496/609, NLL 0.3487
+A-S-s101: step 497/609, NLL 0.3523
+A-S-s101: step 498/609, NLL 0.3582
+A-S-s101: step 499/609, NLL 0.3698
+A-S-s101: step 500/609, NLL 0.3737
+A-S-s101: step 501/609, NLL 0.3982
+A-S-s101: step 502/609, NLL 0.4087
+A-S-s101: step 503/609, NLL 0.3859
+A-S-s101: step 504/609, NLL 0.3596
+A-S-s101: step 505/609, NLL 0.3737
+A-S-s101: step 506/609, NLL 0.3831
+A-S-s101: step 507/609, NLL 0.3219
+A-S-s101: step 508/609, NLL 0.3732
+A-S-s101: step 509/609, NLL 0.3693
+A-S-s101: step 510/609, NLL 0.3200
+A-S-s101: step 511/609, NLL 0.4170
+A-S-s101: step 512/609, NLL 0.3692
+A-S-s101: step 513/609, NLL 0.3600
+A-S-s101: step 514/609, NLL 0.3679
+A-S-s101: step 515/609, NLL 0.3476
+A-S-s101: step 516/609, NLL 0.3372
+A-S-s101: step 517/609, NLL 0.4014
+A-S-s101: step 518/609, NLL 0.3460
+A-S-s101: step 519/609, NLL 0.3465
+A-S-s101: step 520/609, NLL 0.3827
+A-S-s101: step 521/609, NLL 0.3580
+A-S-s101: step 522/609, NLL 0.3837
+A-S-s101: step 523/609, NLL 0.3465
+A-S-s101: step 524/609, NLL 0.4384
+A-S-s101: step 525/609, NLL 0.3853
+A-S-s101: step 526/609, NLL 0.3395
+A-S-s101: step 527/609, NLL 0.3316
+A-S-s101: step 528/609, NLL 0.3029
+A-S-s101: step 529/609, NLL 0.3830
+A-S-s101: step 530/609, NLL 0.3568
+A-S-s101: step 531/609, NLL 0.4757
+A-S-s101: step 532/609, NLL 0.3630
+A-S-s101: step 533/609, NLL 0.3572
+A-S-s101: step 534/609, NLL 0.3964
+A-S-s101: step 535/609, NLL 0.3705
+A-S-s101: step 536/609, NLL 0.3839
+A-S-s101: step 537/609, NLL 0.3390
+A-S-s101: step 538/609, NLL 0.3545
+A-S-s101: step 539/609, NLL 0.3856
+A-S-s101: step 540/609, NLL 0.3723
+A-S-s101: step 541/609, NLL 0.3004
+A-S-s101: step 542/609, NLL 0.3930
+A-S-s101: step 543/609, NLL 0.3939
+A-S-s101: step 544/609, NLL 0.3858
+A-S-s101: step 545/609, NLL 0.4149
+A-S-s101: step 546/609, NLL 0.3128
+A-S-s101: step 547/609, NLL 0.3987
+A-S-s101: step 548/609, NLL 0.3044
+A-S-s101: step 549/609, NLL 0.3122
+A-S-s101: step 550/609, NLL 0.2874
+A-S-s101: step 551/609, NLL 0.3284
+A-S-s101: step 552/609, NLL 0.3658
+A-S-s101: step 553/609, NLL 0.3699
+A-S-s101: step 554/609, NLL 0.3424
+A-S-s101: step 555/609, NLL 0.3224
+A-S-s101: step 556/609, NLL 0.3346
+A-S-s101: step 557/609, NLL 0.4160
+A-S-s101: step 558/609, NLL 0.3782
+A-S-s101: step 559/609, NLL 0.4461
+A-S-s101: step 560/609, NLL 0.3732
+A-S-s101: step 561/609, NLL 0.3607
+A-S-s101: step 562/609, NLL 0.3982
+A-S-s101: step 563/609, NLL 0.4073
+A-S-s101: step 564/609, NLL 0.3766
+A-S-s101: step 565/609, NLL 0.3774
+A-S-s101: step 566/609, NLL 0.4153
+A-S-s101: step 567/609, NLL 0.4334
+A-S-s101: step 568/609, NLL 0.3260
+A-S-s101: step 569/609, NLL 0.3640
+A-S-s101: step 570/609, NLL 0.3963
+A-S-s101: step 571/609, NLL 0.3691
+A-S-s101: step 572/609, NLL 0.3654
+A-S-s101: step 573/609, NLL 0.3950
+A-S-s101: step 574/609, NLL 0.3535
+A-S-s101: step 575/609, NLL 0.4040
+A-S-s101: step 576/609, NLL 0.2905
+A-S-s101: step 577/609, NLL 0.3990
+A-S-s101: step 578/609, NLL 0.4023
+A-S-s101: step 579/609, NLL 0.3411
+A-S-s101: step 580/609, NLL 0.2917
+A-S-s101: step 581/609, NLL 0.3462
+A-S-s101: step 582/609, NLL 0.3784
+A-S-s101: step 583/609, NLL 0.3969
+A-S-s101: step 584/609, NLL 0.3407
+A-S-s101: step 585/609, NLL 0.4058
+A-S-s101: step 586/609, NLL 0.3873
+A-S-s101: step 587/609, NLL 0.3853
+A-S-s101: step 588/609, NLL 0.3661
+A-S-s101: step 589/609, NLL 0.3658
+A-S-s101: step 590/609, NLL 0.4157
+A-S-s101: step 591/609, NLL 0.3764
+A-S-s101: step 592/609, NLL 0.3872
+A-S-s101: step 593/609, NLL 0.3522
+A-S-s101: step 594/609, NLL 0.3592
+A-S-s101: step 595/609, NLL 0.4363
+A-S-s101: step 596/609, NLL 0.3076
+A-S-s101: step 597/609, NLL 0.3201
+A-S-s101: step 598/609, NLL 0.3561
+A-S-s101: step 599/609, NLL 0.3992
+A-S-s101: step 600/609, NLL 0.3792
+A-S-s101: step 601/609, NLL 0.3912
+A-S-s101: step 602/609, NLL 0.3685
+A-S-s101: step 603/609, NLL 0.3803
+A-S-s101: step 604/609, NLL 0.3524
+A-S-s101: step 605/609, NLL 0.3399
+A-S-s101: step 606/609, NLL 0.3546
+A-S-s101: step 607/609, NLL 0.4113
+A-S-s101: step 608/609, NLL 0.2752
+A-S-s101: step 609/609, NLL 0.4730
+[evaluation] A-S-s101: training/checkpoint saved; evaluating answer NLL, then generating answers.
+[evaluation] A-S-s101: generated 4/500 answers (0.8%).
+[evaluation] A-S-s101: generated 8/500 answers (1.6%).
+[evaluation] A-S-s101: generated 12/500 answers (2.4%).
+[evaluation] A-S-s101: generated 16/500 answers (3.2%).
+[evaluation] A-S-s101: generated 20/500 answers (4.0%).
+[evaluation] A-S-s101: generated 24/500 answers (4.8%).
+[evaluation] A-S-s101: generated 28/500 answers (5.6%).
+[evaluation] A-S-s101: generated 32/500 answers (6.4%).
+[evaluation] A-S-s101: generated 36/500 answers (7.2%).
+[evaluation] A-S-s101: generated 40/500 answers (8.0%).
+[evaluation] A-S-s101: generated 44/500 answers (8.8%).
+[evaluation] A-S-s101: generated 48/500 answers (9.6%).
+[evaluation] A-S-s101: generated 52/500 answers (10.4%).
+[evaluation] A-S-s101: generated 56/500 answers (11.2%).
+[evaluation] A-S-s101: generated 60/500 answers (12.0%).
+[evaluation] A-S-s101: generated 64/500 answers (12.8%).
+[evaluation] A-S-s101: generated 68/500 answers (13.6%).
+[evaluation] A-S-s101: generated 72/500 answers (14.4%).
+[evaluation] A-S-s101: generated 76/500 answers (15.2%).
+[evaluation] A-S-s101: generated 80/500 answers (16.0%).
+[evaluation] A-S-s101: generated 84/500 answers (16.8%).
+[evaluation] A-S-s101: generated 88/500 answers (17.6%).
+[evaluation] A-S-s101: generated 92/500 answers (18.4%).
+[evaluation] A-S-s101: generated 96/500 answers (19.2%).
+[evaluation] A-S-s101: generated 100/500 answers (20.0%).
+[evaluation] A-S-s101: generated 104/500 answers (20.8%).
+[evaluation] A-S-s101: generated 108/500 answers (21.6%).
+[evaluation] A-S-s101: generated 112/500 answers (22.4%).
+[evaluation] A-S-s101: generated 116/500 answers (23.2%).
+[evaluation] A-S-s101: generated 120/500 answers (24.0%).
+[evaluation] A-S-s101: generated 124/500 answers (24.8%).
+[evaluation] A-S-s101: generated 128/500 answers (25.6%).
+[evaluation] A-S-s101: generated 132/500 answers (26.4%).
+[evaluation] A-S-s101: generated 136/500 answers (27.2%).
+[evaluation] A-S-s101: generated 140/500 answers (28.0%).
+[evaluation] A-S-s101: generated 144/500 answers (28.8%).
+[evaluation] A-S-s101: generated 148/500 answers (29.6%).
+[evaluation] A-S-s101: generated 152/500 answers (30.4%).
+[evaluation] A-S-s101: generated 156/500 answers (31.2%).
+[evaluation] A-S-s101: generated 160/500 answers (32.0%).
+[evaluation] A-S-s101: generated 164/500 answers (32.8%).
+[evaluation] A-S-s101: generated 168/500 answers (33.6%).
+[evaluation] A-S-s101: generated 172/500 answers (34.4%).
+[evaluation] A-S-s101: generated 176/500 answers (35.2%).
+[evaluation] A-S-s101: generated 180/500 answers (36.0%).
+[evaluation] A-S-s101: generated 184/500 answers (36.8%).
+[evaluation] A-S-s101: generated 188/500 answers (37.6%).
+[evaluation] A-S-s101: generated 192/500 answers (38.4%).
+[evaluation] A-S-s101: generated 196/500 answers (39.2%).
+[evaluation] A-S-s101: generated 200/500 answers (40.0%).
+[evaluation] A-S-s101: generated 204/500 answers (40.8%).
+[evaluation] A-S-s101: generated 208/500 answers (41.6%).
+[evaluation] A-S-s101: generated 212/500 answers (42.4%).
+[evaluation] A-S-s101: generated 216/500 answers (43.2%).
+[evaluation] A-S-s101: generated 220/500 answers (44.0%).
+[evaluation] A-S-s101: generated 224/500 answers (44.8%).
+[evaluation] A-S-s101: generated 228/500 answers (45.6%).
+[evaluation] A-S-s101: generated 232/500 answers (46.4%).
+[evaluation] A-S-s101: generated 236/500 answers (47.2%).
+[evaluation] A-S-s101: generated 240/500 answers (48.0%).
+[evaluation] A-S-s101: generated 244/500 answers (48.8%).
+[evaluation] A-S-s101: generated 248/500 answers (49.6%).
+[evaluation] A-S-s101: generated 252/500 answers (50.4%).
+[evaluation] A-S-s101: generated 256/500 answers (51.2%).
+[evaluation] A-S-s101: generated 260/500 answers (52.0%).
+[evaluation] A-S-s101: generated 264/500 answers (52.8%).
+[evaluation] A-S-s101: generated 268/500 answers (53.6%).
+[evaluation] A-S-s101: generated 272/500 answers (54.4%).
+[evaluation] A-S-s101: generated 276/500 answers (55.2%).
+[evaluation] A-S-s101: generated 280/500 answers (56.0%).
+[evaluation] A-S-s101: generated 284/500 answers (56.8%).
+[evaluation] A-S-s101: generated 288/500 answers (57.6%).
+[evaluation] A-S-s101: generated 292/500 answers (58.4%).
+[evaluation] A-S-s101: generated 296/500 answers (59.2%).
+[evaluation] A-S-s101: generated 300/500 answers (60.0%).
+[evaluation] A-S-s101: generated 304/500 answers (60.8%).
+[evaluation] A-S-s101: generated 308/500 answers (61.6%).
+[evaluation] A-S-s101: generated 312/500 answers (62.4%).
+[evaluation] A-S-s101: generated 316/500 answers (63.2%).
+[evaluation] A-S-s101: generated 320/500 answers (64.0%).
+[evaluation] A-S-s101: generated 324/500 answers (64.8%).
+[evaluation] A-S-s101: generated 328/500 answers (65.6%).
+[evaluation] A-S-s101: generated 332/500 answers (66.4%).
+[evaluation] A-S-s101: generated 336/500 answers (67.2%).
+[evaluation] A-S-s101: generated 340/500 answers (68.0%).
+[evaluation] A-S-s101: generated 344/500 answers (68.8%).
+[evaluation] A-S-s101: generated 348/500 answers (69.6%).
+[evaluation] A-S-s101: generated 352/500 answers (70.4%).
+[evaluation] A-S-s101: generated 356/500 answers (71.2%).
+[evaluation] A-S-s101: generated 360/500 answers (72.0%).
+[evaluation] A-S-s101: generated 364/500 answers (72.8%).
+[evaluation] A-S-s101: generated 368/500 answers (73.6%).
+[evaluation] A-S-s101: generated 372/500 answers (74.4%).
+[evaluation] A-S-s101: generated 376/500 answers (75.2%).
+[evaluation] A-S-s101: generated 380/500 answers (76.0%).
+[evaluation] A-S-s101: generated 384/500 answers (76.8%).
+[evaluation] A-S-s101: generated 388/500 answers (77.6%).
+[evaluation] A-S-s101: generated 392/500 answers (78.4%).
+[evaluation] A-S-s101: generated 396/500 answers (79.2%).
+[evaluation] A-S-s101: generated 400/500 answers (80.0%).
+[evaluation] A-S-s101: generated 404/500 answers (80.8%).
+[evaluation] A-S-s101: generated 408/500 answers (81.6%).
+[evaluation] A-S-s101: generated 412/500 answers (82.4%).
+[evaluation] A-S-s101: generated 416/500 answers (83.2%).
+[evaluation] A-S-s101: generated 420/500 answers (84.0%).
+[evaluation] A-S-s101: generated 424/500 answers (84.8%).
+[evaluation] A-S-s101: generated 428/500 answers (85.6%).
+[evaluation] A-S-s101: generated 432/500 answers (86.4%).
+[evaluation] A-S-s101: generated 436/500 answers (87.2%).
+[evaluation] A-S-s101: generated 440/500 answers (88.0%).
+[evaluation] A-S-s101: generated 444/500 answers (88.8%).
+[evaluation] A-S-s101: generated 448/500 answers (89.6%).
+[evaluation] A-S-s101: generated 452/500 answers (90.4%).
+[evaluation] A-S-s101: generated 456/500 answers (91.2%).
+[evaluation] A-S-s101: generated 460/500 answers (92.0%).
+[evaluation] A-S-s101: generated 464/500 answers (92.8%).
+[evaluation] A-S-s101: generated 468/500 answers (93.6%).
+[evaluation] A-S-s101: generated 472/500 answers (94.4%).
+[evaluation] A-S-s101: generated 476/500 answers (95.2%).
+[evaluation] A-S-s101: generated 480/500 answers (96.0%).
+[evaluation] A-S-s101: generated 484/500 answers (96.8%).
+[evaluation] A-S-s101: generated 488/500 answers (97.6%).
+[evaluation] A-S-s101: generated 492/500 answers (98.4%).
+[evaluation] A-S-s101: generated 496/500 answers (99.2%).
+[evaluation] A-S-s101: generated 500/500 answers (100.0%).
+Experiment evidence: /storage/ice1/1/3/mchoi345/cs6222-SMR/dora-spectral-init/reports/mchoi345/reduced-rank-sweep/rank-32/study/confirmation/A-S-s101
+[evaluation] A-S-s101: evaluation saved; exporting evidence...

@@ -1,0 +1,12 @@
+component,seconds
+model_loading,39.52365364103753
+initialization,83.60878590296488
+diagnostics,10.585602962368284
+training,5751.023978243102
+checkpoint_io,93.43792216097063
+tracking_answer_nll,283.0333268328832
+training_overhead,147.9426232426631
+answer_nll,352.596141911039
+generation,31429.685654981964
+tracking_endpoint,1.8850517989485525
+initialization_and_checkpoint_loading,47.37142132304143

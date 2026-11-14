@@ -1,0 +1,105 @@
+{
+  "backend": "peft-controlled-v1",
+  "config": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "model_revision": "8faed761d45a263340a0528343f099c05c9a4323",
+    "dataset": "openai/gsm8k",
+    "dataset_revision": "740312add88f781978c0658806c59bc2815b9866",
+    "rank": 16,
+    "conditions": [
+      "A-S",
+      "A-R",
+      "D-S",
+      "D-R"
+    ],
+    "study_mode": "fixed",
+    "epochs": 3,
+    "max_length": 1024,
+    "max_new_tokens": 512,
+    "batch_size": 32,
+    "microbatch_size": 4,
+    "evaluation_batch_size": 4,
+    "validation_examples": 500,
+    "warmup_fraction": 0.03,
+    "gradient_checkpointing": false,
+    "attention_backend": "sdpa",
+    "diagnostics": true,
+    "diagnostic_steps": [
+      0,
+      1,
+      10,
+      50,
+      100,
+      "epochs",
+      "final"
+    ],
+    "search": {
+      "gammas": [
+        1.0
+      ],
+      "learning_rates": [
+        0.0001
+      ],
+      "baseline_learning_rates": [
+        0.0001
+      ]
+    },
+    "tracking": {
+      "loss": {
+        "steps": [
+          0,
+          10,
+          25,
+          50,
+          100,
+          "epochs",
+          "final"
+        ],
+        "examples": 500
+      },
+      "accuracy": {
+        "steps": []
+      }
+    },
+    "learning_rate": 0.0001,
+    "gamma": 1.0,
+    "counterfactuals": false
+  },
+  "condition": "D-R",
+  "seed": 2,
+  "random_streams": {
+    "version": "dora-streams-v1",
+    "data_order_seed": 10005348159887664295
+  },
+  "data_sha256": "5d19160f955a48581dc3a3a988c9e37bd764bdae5ccf7b996d3d37f87f499097",
+  "source_sha256": {
+    "__init__.py": "50c9f5110e9865018ccb22179aa30fa0bc5661c294e37ef28129570e9649d23f",
+    "adapters/__init__.py": "9e75022bf8752cf0a2654e306b5013245573330e7571143d09971cc838c06821",
+    "adapters/initialization.py": "9f102774d4a4990aa66d7c62450ee7c314b6e9d84e72aed7e790d448cf9ba56b",
+    "adapters/model.py": "c78dd12a307b228ba87f76e6d08bb6e6ec0ecb7798332e8fd81060f19f7ef084",
+    "common/__init__.py": "a712d34fa3bb16116f5ade73fcbe93ca1fd3e3e1f8e5ae34a9b7146ac557bfdc",
+    "common/numerics.py": "4155ad86d519a804ded0cb591c3b5b239190019dc7ce0ec6b076cdd419bafd4c",
+    "common/provenance.py": "af68d913da3958043d25715d0dbc01e33937210175758757d4038d57ee16aaa8",
+    "common/streams.py": "e5a71dd8a475e9ea3b2031f2b5e646352f9974a82185d05802158beac1e7b4e7",
+    "engine/__init__.py": "bc5de06aff250ab315e7563a4cf1f7c80c1d7ae3dfa540c3b9aef285e274a380",
+    "engine/data.py": "705ab1e037c04c468364274915a0a5ad0a7d73777db710adc7ab8c1d3cd4df93",
+    "engine/diagnostics.py": "e3f4b9768486244bafbb9346f3cecbf1525baa5d5f76f83bd5b5e0da43063ca9",
+    "engine/tracking.py": "ffcaa768da94a2881d57ad5dc0540146bc8a03eb54835ad0eaf4195b2029753e",
+    "engine/training.py": "4e80292848e3ae4b1fffe00b13caf4ac5516111941ea079164cbbaa76d67680f",
+    "reporting/__init__.py": "ace72afceb59a70b83c07dbda6738dee7ecf61378ae891db167e8db3857b2562",
+    "reporting/analysis.py": "cdf02d2cf2dbec14af2f424e6e7012fbd1860a6c6bd08151de153a614772df21",
+    "reporting/curves.py": "4f2598e612803550799f2a663fb3e689eda6ee560e83a449ba518988737f25a2",
+    "reporting/export.py": "6209822119c5af0bb204b80c335588c7255eb97c4c972651ffe9c2a9ecb67d08",
+    "workflows/__init__.py": "3cfb406bad122a48bb3b5168a6c3f58657b690dd1d91ed115b2d46e32a3d0935",
+    "workflows/config.py": "14df60d9ca26cb9f75818b73d35516cdedb076dc0c6edc444f3b2fef3abb28a5",
+    "workflows/experiment.py": "725a5dcb070dd0f2cc8e26d0cb791af4a718b18f794585eed04f319b984419e2",
+    "workflows/study.py": "96e10a908af8ef145da834f7abec3f25d5d3069bf6af548fd17e891ad13b5b74",
+    "workflows/validation.py": "fff2a1aa5a1e88d2fde6af6abe2c04d63b33ab4ab8a75fb0f5a6a687c2214031"
+  },
+  "versions": {
+    "torch": "2.6.0+cu126",
+    "transformers": "4.57.6",
+    "peft": "0.18.1",
+    "datasets": "3.6.0"
+  }
+}

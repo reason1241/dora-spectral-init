@@ -12,6 +12,7 @@ import numpy as np
 from dora_spectral.engine.data import parse_answer
 from dora_spectral.reporting.curves import learning_curve_rows, plot_learning_curves
 from dora_spectral.reporting.export import report_directory
+from dora_spectral.workflows.config import condition_settings, study_mode
 from dora_spectral.workflows.study import (
     CONDITIONS,
     CONTROLLED,
@@ -21,24 +22,29 @@ from dora_spectral.workflows.study import (
     runtime_by_stage,
     sha,
     sources,
+    study_conditions,
     test_jobs,
     write_json,
 )
 
 
-def contrast_arrays(correct):
-    values = {condition: correct[:, index, :] for index, condition in enumerate(CONDITIONS)}
-    additive = values["A-S"] - values["A-R"]
-    detached = values["D-S"] - values["D-R"]
-    exact = values["E-S"] - values["E-R"]
-    return {
-        "delta_A": additive,
-        "delta_D": detached,
-        "J": detached - additive,
-        "delta_E": exact,
-        "I": exact - detached,
-        "exact_vs_additive": exact - additive,
+def contrast_arrays(correct, conditions=CONDITIONS):
+    values = {condition: correct[:, index, :] for index, condition in enumerate(conditions)}
+    gaps = {
+        rule: values[f"{rule}-S"] - values[f"{rule}-R"]
+        for rule in ("A", "D", "E")
+        if {f"{rule}-S", f"{rule}-R"}.issubset(values)
     }
+    result = {f"delta_{rule}": gaps[rule] for rule in ("A", "D") if rule in gaps}
+    if {"A", "D"}.issubset(gaps):
+        result["J"] = gaps["D"] - gaps["A"]
+    if "E" in gaps:
+        result["delta_E"] = gaps["E"]
+        if "D" in gaps:
+            result["I"] = gaps["E"] - gaps["D"]
+        if "A" in gaps:
+            result["exact_vs_additive"] = gaps["E"] - gaps["A"]
+    return result
 
 
 def interval_interpretation(lower, upper, margin):
@@ -51,11 +57,21 @@ def interval_interpretation(lower, upper, margin):
     return "inconclusive"
 
 
-def summarize_contrasts(correct, margin=2, resamples=10000, seed=722, two_way=False):
+def summarize_contrasts(
+    correct, margin=2, resamples=10000, seed=722, two_way=False, conditions=CONDITIONS
+):
     from scipy.stats import t
 
-    if correct.ndim != 3 or correct.shape[0] < 3 or correct.shape[1] != 8:
-        raise ValueError("need at least three complete paired seed blocks and eight conditions")
+    conditions = condition_settings({"conditions": list(conditions)})
+    if (
+        correct.ndim != 3
+        or correct.shape[0] < 3
+        or correct.shape[1] != len(conditions)
+        or correct.shape[2] == 0
+    ):
+        raise ValueError(
+            "need at least three complete paired seed blocks and the configured conditions"
+        )
     if (
         not np.isin(correct, [0, 1]).all()
         or not math.isfinite(margin)
@@ -63,7 +79,9 @@ def summarize_contrasts(correct, margin=2, resamples=10000, seed=722, two_way=Fa
         or resamples < 100
     ):
         raise ValueError("invalid outcomes, margin, or bootstrap count")
-    contrasts = contrast_arrays(correct.astype(np.float64))
+    contrasts = contrast_arrays(correct.astype(np.float64), conditions)
+    if not contrasts:
+        return {}
     rng = np.random.default_rng(seed)
     seed_rng = np.random.default_rng(seed + 1)
     names = list(contrasts)
@@ -137,7 +155,7 @@ def load_confirmed(directory, manifest):
     table = []
     for seed in manifest["confirmation_seeds"]:
         block = []
-        for condition in CONDITIONS:
+        for condition in study_conditions(manifest):
             path = directory / f"test/{condition}-s{seed}"
             metadata, metrics = read_json(path / "run.json"), read_json(path / "metrics.json")
             if (
@@ -215,10 +233,13 @@ def figures(directory, output, manifest, contrasts, selected):
         {"font.size": 10, "axes.spines.top": False, "axes.spines.right": False, "savefig.dpi": 200}
     )
     output.mkdir(parents=True, exist_ok=True)
+    active = study_conditions(manifest)
     for filename, names in (
         ("primary-interaction", ("delta_A", "delta_D", "J")),
         ("secondary-interaction", ("delta_E", "delta_D", "I")),
     ):
+        if not all(name in contrasts for name in names):
+            continue
         figure, axis = plt.subplots(figsize=(6, 3.5), constrained_layout=True)
         margin = manifest["practical_margin_pp"]
         axis.axvspan(
@@ -245,63 +266,72 @@ def figures(directory, output, manifest, contrasts, selected):
         axis.legend(loc="best", fontsize=8)
         figure.savefig(output / f"{filename}.png")
         plt.close(figure)
-    figure, axes = plt.subplots(2, 4, figsize=(14, 6), constrained_layout=True)
-    search_rows = []
-    for axis, condition in zip(axes.flat, CONDITIONS, strict=True):
-        candidates = []
-        for path in (directory / "search").glob(f"{condition}-g*/run.json"):
-            metadata = read_json(path)
-            metric = path.parent / f"development-step-{manifest['epoch_steps']}/metrics.json"
-            if metric.exists():
-                metrics = read_json(metric)
-                candidates.append(
-                    (
-                        metadata["config"]["learning_rate"],
-                        metadata["config"]["gamma"],
-                        metrics["accuracy"],
+    if study_mode(manifest["config"]) != "fixed":
+        columns = min(4, len(active))
+        rows = math.ceil(len(active) / columns)
+        figure, axes = plt.subplots(
+            rows, columns, figsize=(3.5 * columns, 3 * rows), constrained_layout=True, squeeze=False
+        )
+        search_rows = []
+        for axis in list(axes.flat)[len(active) :]:
+            axis.remove()
+        for axis, condition in zip(axes.flat, active, strict=False):
+            candidates = []
+            for path in (directory / "search").glob(f"{condition}-g*/run.json"):
+                metadata = read_json(path)
+                metric = path.parent / f"development-step-{manifest['epoch_steps']}/metrics.json"
+                if metric.exists():
+                    metrics = read_json(metric)
+                    candidates.append(
+                        (
+                            metadata["config"]["learning_rate"],
+                            metadata["config"]["gamma"],
+                            metrics["accuracy"],
+                        )
                     )
-                )
-                search_rows.append(
-                    {
-                        "condition": condition,
-                        "learning_rate": candidates[-1][0],
-                        "gamma": candidates[-1][1],
-                        "one_epoch_accuracy": candidates[-1][2],
-                    }
-                )
-        if candidates:
-            lr, gamma, accuracy = zip(*sorted(candidates), strict=True)
-            if condition in CONTROLLED:
-                points = axis.scatter(lr, gamma, c=accuracy, vmin=0, vmax=100, cmap="viridis", s=70)
-                axis.set_yscale("log")
-                axis.set_ylabel("gamma")
-                figure.colorbar(points, ax=axis, label="Accuracy (%)")
-                winner = selected["winners"][condition]
-                axis.scatter(
-                    [winner["learning_rate"]],
-                    [winner["gamma"]],
-                    marker="*",
-                    s=180,
-                    facecolors="none",
-                    edgecolors="red",
-                )
-            else:
-                axis.plot(lr, accuracy, marker="o")
-                axis.set_ylabel("Accuracy (%)")
-        axis.set_xscale("log")
-        axis.set(title=condition, xlabel="Learning rate")
-    figure.suptitle(
-        f"Rank {manifest['config']['rank']}; {comparison_label(manifest)}. "
-        "One-epoch screening; stars: three-epoch selections"
-    )
-    figure.savefig(output / "search-surfaces.png")
-    plt.close(figure)
-    write_csv(output.parent / "search-surfaces.csv", search_rows)
+                    search_rows.append(
+                        {
+                            "condition": condition,
+                            "learning_rate": candidates[-1][0],
+                            "gamma": candidates[-1][1],
+                            "one_epoch_accuracy": candidates[-1][2],
+                        }
+                    )
+            if candidates:
+                lr, gamma, accuracy = zip(*sorted(candidates), strict=True)
+                if condition in CONTROLLED:
+                    points = axis.scatter(
+                        lr, gamma, c=accuracy, vmin=0, vmax=100, cmap="viridis", s=70
+                    )
+                    axis.set_yscale("log")
+                    axis.set_ylabel("gamma")
+                    figure.colorbar(points, ax=axis, label="Accuracy (%)")
+                    winner = selected["winners"][condition]
+                    axis.scatter(
+                        [winner["learning_rate"]],
+                        [winner["gamma"]],
+                        marker="*",
+                        s=180,
+                        facecolors="none",
+                        edgecolors="red",
+                    )
+                else:
+                    axis.plot(lr, accuracy, marker="o")
+                    axis.set_ylabel("Accuracy (%)")
+            axis.set_xscale("log")
+            axis.set(title=condition, xlabel="Learning rate")
+        figure.suptitle(
+            f"Rank {manifest['config']['rank']}; {comparison_label(manifest)}. "
+            "One-epoch screening; stars: three-epoch selections"
+        )
+        figure.savefig(output / "search-surfaces.png")
+        plt.close(figure)
+        write_csv(output.parent / "search-surfaces.csv", search_rows)
     curve_rows = learning_curve_rows(directory, manifest, selected)
     write_csv(output.parent / "learning-curves.csv", curve_rows)
     plot_learning_curves(curve_rows, output, comparison_label(manifest))
     figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
-    for condition in CONDITIONS:
+    for condition in active:
         values = {}
         for seed in manifest["confirmation_seeds"]:
             path = directory / f"confirmation/{condition}-s{seed}/diagnostics.jsonl"
@@ -331,7 +361,7 @@ def figures(directory, output, manifest, contrasts, selected):
     figure.savefig(output / "effective-movement.png")
     plt.close(figure)
     figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
-    for condition in CONDITIONS:
+    for condition in active:
         times, movement = {}, {}
         for seed in manifest["confirmation_seeds"]:
             root = directory / f"confirmation/{condition}-s{seed}"
@@ -397,7 +427,11 @@ def failure_records(directory):
 def analyze(directory, manifest, resamples=10000, two_way=False):
     correct, table, selected = load_confirmed(directory, manifest)
     contrasts = summarize_contrasts(
-        correct, manifest["practical_margin_pp"], resamples, two_way=two_way
+        correct,
+        manifest["practical_margin_pp"],
+        resamples,
+        two_way=two_way,
+        conditions=study_conditions(manifest),
     )
     user = manifest.get("environment", {}).get("user")
     output = (
@@ -408,6 +442,8 @@ def analyze(directory, manifest, resamples=10000, two_way=False):
     output.mkdir(parents=True, exist_ok=True)
     summary = {
         "contrasts": contrasts,
+        "conditions": study_conditions(manifest),
+        "study_mode": study_mode(manifest["config"]),
         "rank": manifest["config"]["rank"],
         "comparison": comparison_label(manifest),
         "tracking": manifest["config"].get("tracking", {}),
@@ -436,7 +472,7 @@ def analyze(directory, manifest, resamples=10000, two_way=False):
     write_csv(output / "seed-results.csv", table)
     failures = failure_records(directory)
     condition_table = []
-    for condition in CONDITIONS:
+    for condition in study_conditions(manifest):
         rows = [row for row in table if row["condition"] == condition]
         accuracies = [row["accuracy"] for row in rows]
         condition_table.append(
@@ -497,7 +533,7 @@ def analyze(directory, manifest, resamples=10000, two_way=False):
     )
     diagnostic_rows = []
     for seed in manifest["confirmation_seeds"]:
-        for condition in CONDITIONS:
+        for condition in study_conditions(manifest):
             path = directory / f"confirmation/{condition}-s{seed}/diagnostics.jsonl"
             for line in path.read_text().splitlines():
                 record = json.loads(line)
@@ -514,6 +550,8 @@ def analyze(directory, manifest, resamples=10000, two_way=False):
     write_csv(output / "effective-weight-diagnostics.csv", diagnostic_rows)
     counterfactual_rows = []
     for condition in ("E-S", "E-R", "D-S", "D-R"):
+        if condition not in study_conditions(manifest):
+            continue
         path = directory / f"diagnostics/{condition}-s40/counterfactuals.jsonl"
         if path.exists():
             for line in path.read_text().splitlines():

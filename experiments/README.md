@@ -42,6 +42,10 @@ The commands are also available individually:
 .venv/bin/python -m experiments.rank_sensitivity analyze --ranks 4
 ```
 
+The `analyze` stage reads each rank's saved `settings.json` and result files. It does
+not require the prepared training cache or checkpoints, and does not compare the
+recorded run to the current training configuration.
+
 These examples use the default `runs/fixed-rank-sweep-v2` directory. Supply the same
 `--directory` and `--ranks` to each stage when using another destination or rank list.
 
@@ -77,7 +81,10 @@ a rank must finish before official-test data is loaded for that rank.
 Development loss is measured on the same 500 examples at steps 0/10/25/50/100,
 epoch boundaries, and the final step. Development generation evaluates the first
 128 examples after epochs 1 and 2 and all 500 after epoch 3. Training keeps one
-optimizer and the full three-epoch learning-rate schedule throughout.
+optimizer and the full three-epoch learning-rate schedule throughout. Accuracy curves
+use the first 128 development examples at every epoch, including the final epoch;
+the complete 500-example final evaluation remains in the saved metrics. Loss curves
+use the 500-example development set.
 
 Each rank contains:
 

@@ -12,7 +12,7 @@ from dora_spectral.common.provenance import execution_hashes
 from dora_spectral.engine.training import BudgetExpired, write_json
 from dora_spectral.models import load_components, require_gpu
 from dora_spectral.reporting.fixed_setting_report import analyze_fixed
-from dora_spectral.reporting.results import finished
+from dora_spectral.reporting.results import finished, read_json
 from dora_spectral.tasks.gsm8k_data import load_prepared, prepare, prepare_test
 from dora_spectral.workflows.execution import (
     initialize,
@@ -143,9 +143,12 @@ def execute(args, next_budget):
     if args.command in ("prepare", "run"):
         prepare(training_config(run_plan([args.ranks[0]])[0]), data)
     for rank in args.ranks:
+        directory = args.directory / f"rank-{rank}"
+        if args.command == "analyze":
+            analyze_fixed(directory, read_json(directory / "settings.json"), args.resamples)
+            continue
         config = training_config(run_plan([rank])[0])
         prepared, examples = load_prepared(config, data)
-        directory = args.directory / f"rank-{rank}"
         settings = initialize(
             directory,
             config,
@@ -202,7 +205,7 @@ def execute(args, next_budget):
                     )
                     if not result.completed:
                         raise BudgetExpired(f"{spec.name}: testing interrupted")
-        if args.command in ("analyze", "run"):
+        if args.command == "run":
             analyze_fixed(directory, settings, args.resamples)
 
 

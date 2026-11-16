@@ -25,7 +25,8 @@ def learning_curve_rows(directory, manifest, selected):
             }
             measurements = []
             tracked = root / "tracking"
-            if manifest["config"].get("tracking"):
+            tracking = manifest["config"].get("tracking")
+            if tracking:
                 schedule = tracking_settings(
                     manifest["config"],
                     manifest["horizon"],
@@ -41,9 +42,8 @@ def learning_curve_rows(directory, manifest, selected):
                         if record["step"] != step or record["count"] != schedule[name]["examples"]:
                             raise ValueError(f"tracking step or denominator differs: {path}")
                         measurements.append((metric, record))
-            else:
-                # Historical curves used the same first 128 questions for accuracy,
-                # even when the final selection evaluation covered all 500 questions.
+            if not tracking or not schedule["accuracy"]["steps"]:
+                # Use the first 128 examples for comparable epoch accuracy curves.
                 for path in root.glob("development-step-*/metrics.json"):
                     step = int(path.parent.name.rsplit("-", 1)[1])
                     metrics = read_json(path)
@@ -79,17 +79,18 @@ def learning_curve_rows(directory, manifest, selected):
                             },
                         )
                     )
-                    measurements.append(
-                        (
-                            "answer_nll",
-                            {
-                                **common,
-                                "count": len(manifest["development_ids"]),
-                                "example_ids": manifest["development_ids"],
-                                "answer_nll": metrics["answer_nll"],
-                            },
+                    if not tracking or step not in schedule["loss"]["steps"]:
+                        measurements.append(
+                            (
+                                "answer_nll",
+                                {
+                                    **common,
+                                    "count": len(manifest["development_ids"]),
+                                    "example_ids": manifest["development_ids"],
+                                    "answer_nll": metrics["answer_nll"],
+                                },
+                            )
                         )
-                    )
             for metric, record in measurements:
                 expected_ids = manifest["development_ids"][: record["count"]]
                 if record["example_ids"] != expected_ids:

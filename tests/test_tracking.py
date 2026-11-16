@@ -36,11 +36,20 @@ def setup():
     return model, rows, config, {"condition": "D-R", "seed": 0}
 
 
-def test_measurements_leave_training_and_schedule_unchanged(setup, tmp_path):
+def test_measurements_leave_training_and_schedule_unchanged(setup, tmp_path, monkeypatch):
     model, rows, config, metadata = setup
     measured = copy.deepcopy(model)
     tokenizer = SimpleNamespace(padding_side="right")
     train(model, rows, config, 0, 3, tmp_path / "plain", Budget(1000), metadata, "cpu")
+    optimizer_factory = torch.optim.AdamW
+    optimizers = []
+
+    def create_optimizer(*args, **kwargs):
+        optimizer = optimizer_factory(*args, **kwargs)
+        optimizers.append(optimizer)
+        return optimizer
+
+    monkeypatch.setattr(torch.optim, "AdamW", create_optimizer)
     root = tmp_path / "tracked"
     schedule = tracking.train_with_tracking(
         measured, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
@@ -61,6 +70,10 @@ def test_measurements_leave_training_and_schedule_unchanged(setup, tmp_path):
         assert record["cumulative_supervised_tokens"] == step * 4
         assert record["example_ids"] == [0, 1]
     assert tokenizer.padding_side == "right"
+    assert len(optimizers) == 1
+    plain_state = torch.load(tmp_path / "plain/checkpoint.pt", weights_only=False)
+    tracked_state = torch.load(root / "checkpoint.pt", weights_only=False)
+    torch.testing.assert_close(plain_state["optimizer"], tracked_state["optimizer"], atol=0, rtol=0)
 
 
 def test_evaluation_restores_state_even_on_error(setup):
@@ -88,7 +101,11 @@ def test_evaluation_restores_state_even_on_error(setup):
     np.testing.assert_equal(numpy_state, np.random.get_state())
 
 
-def test_resume_retries_measurement_without_repeating_updates(setup, tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure", [BudgetExpired, RuntimeError])
+@pytest.mark.parametrize("interrupted_call", [1, 2, 3])
+def test_resume_retries_measurement_without_repeating_updates(
+    setup, tmp_path, monkeypatch, failure, interrupted_call
+):
     model, rows, config, metadata = setup
     reference = copy.deepcopy(model)
     train(reference, rows, config, 0, 3, tmp_path / "plain", Budget(1000), metadata, "cpu")
@@ -98,20 +115,22 @@ def test_resume_retries_measurement_without_repeating_updates(setup, tmp_path, m
     def interrupted(*args, **kwargs):
         nonlocal calls
         calls += 1
-        if calls == 2:  # step 0 saved; step 1 checkpoint saved, measurement interrupted
+        if calls == interrupted_call:  # Fail at step 0, 1, or 2 after its checkpoint.
             torch.rand(5)
-            raise BudgetExpired()
+            raise failure()
         return original(*args, **kwargs)
 
     monkeypatch.setattr(tracking, "answer_nll", interrupted)
     tokenizer = SimpleNamespace(padding_side="right")
     root = tmp_path / "resume"
-    with pytest.raises(BudgetExpired):
+    with pytest.raises(failure):
         tracking.train_with_tracking(
             model, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
         )
-    assert (root / "tracking/step-0/loss.json").exists()
-    assert not (root / "tracking/step-1/loss.json").exists()
+    interrupted_step = interrupted_call - 1
+    checkpoint = torch.load(root / "checkpoint.pt", weights_only=False)
+    assert checkpoint["step"] == interrupted_step
+    assert not (root / f"tracking/step-{interrupted_step}/loss.json").exists()
     tracking.train_with_tracking(
         model, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
     )

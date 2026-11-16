@@ -3,8 +3,6 @@
 import json
 import math
 
-import torch
-
 from dora_spectral.engine.training import (
     measure_time,
     train,
@@ -32,13 +30,16 @@ def record_evaluation(
     device="cuda",
     existing=None,
     existing_nll_seconds=0.0,
+    progress=None,
 ):
     """Write one atomic result per metric/step; reuse endpoint predictions when possible."""
     destination = directory / "tracking" / f"step-{step}"
     timing_path = directory / "evaluation-timing.json"
     timings = json.loads(timing_path.read_text()) if timing_path.exists() else {}
     summary_path = directory / "training-summary.json"
-    summary = json.loads(summary_path.read_text()) if step and summary_path.exists() else {}
+    summary = progress
+    if summary is None:
+        summary = json.loads(summary_path.read_text()) if step and summary_path.exists() else {}
     training_time = summary.get("phase_seconds", {}).get("training", 0.0)
     common = {
         "step": step,
@@ -118,34 +119,31 @@ def train_with_tracking(
     metadata,
     device="cuda",
 ):
-    """Stop at measurement steps using the existing full-horizon checkpoint/resume path.
-
-    The caller evaluates the target for selection, then records its tracking metrics using
-    those predictions. This avoids generating the same endpoint answers twice.
-    """
+    """Train once with scheduled development measurements; the caller evaluates the endpoint."""
     schedule = schedules(config, train_rows, development_rows)
-    points = sorted(set(schedule["accuracy"]["steps"]) | set(schedule["loss"]["steps"]))
-    checkpoint = directory / "checkpoint.pt"
-    start = 0
-    if checkpoint.exists():
-        start = torch.load(checkpoint, map_location="cpu", weights_only=False)["step"]
-        if start > target:
-            raise ValueError("checkpoint is beyond the requested training target")
-        # Restore parameters, optimizer provenance, and RNG before retrying a measurement.
-        train(model, train_rows, config, seed, start, directory, budget, metadata, device)
-    for name, options in schedule.items():
-        for step in options["steps"]:
-            if step < start and not (directory / f"tracking/step-{step}/{name}.json").exists():
-                raise ValueError(f"missing {name} measurement at step {step} before checkpoint")
-    completed = start
-    for step in points:
-        if step < start or step >= target:
-            continue
-        if step > completed:
-            train(model, train_rows, config, seed, step, directory, budget, metadata, device)
-            completed = step
-        record_evaluation(
-            model, tokenizer, development_rows, config, schedule, step, directory, budget, device
-        )
-    train(model, train_rows, config, seed, target, directory, budget, metadata, device)
+    points = set(schedule["accuracy"]["steps"]) | set(schedule["loss"]["steps"])
+    points = {step for step in points if step < target}
+    starting = True
+
+    def measure(step, progress):
+        nonlocal starting
+        if starting:
+            for name, options in schedule.items():
+                for earlier in options["steps"]:
+                    path = directory / f"tracking/step-{earlier}/{name}.json"
+                    if earlier < step and not path.exists():
+                        raise ValueError(
+                            f"missing {name} measurement at step {earlier} before checkpoint"
+                        )
+            starting = False
+        if step in points:
+            record_evaluation(
+                model, tokenizer, development_rows, config, schedule, step, directory,
+                budget, device, progress=progress,
+            )
+
+    train(
+        model, train_rows, config, seed, target, directory, budget, metadata, device,
+        evaluation_steps=points, evaluate=measure,
+    )
     return schedule

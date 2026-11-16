@@ -1,4 +1,4 @@
-"""Shared training, resumable adapter checkpoints, and unmerged evaluation."""
+"""Training updates, scheduled measurements, and resumable adapter checkpoints."""
 
 import contextlib
 import json
@@ -131,8 +131,21 @@ def save_checkpoint(path, model, optimizer, step, metadata):
 
 
 def train(
-    model, rows, config, seed, steps, directory, budget, metadata, device="cuda", overfit=False
+    model,
+    rows,
+    config,
+    seed,
+    steps,
+    directory,
+    budget,
+    metadata,
+    device="cuda",
+    overfit=False,
+    *,
+    evaluation_steps=(),
+    evaluate=None,
 ):
+    """Train to steps; evaluate(step, progress) runs at startup and measurement boundaries."""
     parameters = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(
         parameters, lr=config["learning_rate"], betas=(0.9, 0.999), eps=1e-8, weight_decay=0
@@ -229,7 +242,33 @@ def train(
         torch.cuda.reset_peak_memory_stats()
         torch.cuda.synchronize()
     began = time.monotonic()
+    evaluation_seconds = 0.0
+    measurement_steps = set(evaluation_steps)
+
+    def elapsed():
+        return previous_seconds + time.monotonic() - began - evaluation_seconds
+
+    def measurement(completed):
+        nonlocal evaluation_seconds
+        if evaluate is None:
+            return
+        # Commit before evaluating so interrupted measurements can resume at this state.
+        if completed in measurement_steps:
+            checkpoint(completed)
+        progress = {
+            "seconds": elapsed(),
+            "phase_seconds": timings.copy(),
+            "cumulative_examples": examples_seen,
+            "cumulative_supervised_tokens": tokens_seen,
+        }
+        started = time.monotonic()
+        try:
+            evaluate(completed, progress)
+        finally:
+            evaluation_seconds += time.monotonic() - started
+
     try:
+        measurement(start_step)
         # An interruption may have committed an update before its probe could finish.
         # Revisit a probe at the restored state; repeated records retain retry evidence.
         with measure_time(timings, "diagnostics", device):
@@ -295,7 +334,7 @@ def train(
                 "clipped": norm.item() > 1,
                 "active_tokens": active,
                 "padded_tokens": padded,
-                "elapsed_seconds": previous_seconds + time.monotonic() - began,
+                "elapsed_seconds": elapsed(),
             }
             history.append(record)
             with (directory / "training.jsonl").open("a") as handle:
@@ -308,6 +347,8 @@ def train(
             # Otherwise a post-update interruption would label updated weights step-1.
             with measure_time(timings, "diagnostics", device):
                 probe(step + 1)
+            if step + 1 in measurement_steps:
+                measurement(step + 1)
     except BudgetExpired:
         # Discard a partial accumulation window; preserve the last completed update.
         completed = history[-1]["step"] if history else start_step
@@ -315,14 +356,14 @@ def train(
         raise
     finally:
         write_json(timing_path, timings)
-        write_json(elapsed_path, {"seconds": previous_seconds + time.monotonic() - began})
+        write_json(elapsed_path, {"seconds": elapsed()})
     completed = history[-1]["step"] if history else start_step
     checkpoint(completed)
     write_json(timing_path, timings)
-    write_json(elapsed_path, {"seconds": previous_seconds + time.monotonic() - began})
+    write_json(elapsed_path, {"seconds": elapsed()})
     result = {
         "completed_steps": completed,
-        "seconds": previous_seconds + time.monotonic() - began,
+        "seconds": elapsed(),
         "phase_seconds": timings.copy(),
         "cumulative_examples": examples_seen,
         "cumulative_supervised_tokens": tokens_seen,

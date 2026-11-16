@@ -5,10 +5,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 import yaml
-from test_training import tiny_model
+from support import tiny_model
 
 from dora_spectral.adapters.model import attach
-from dora_spectral.engine import tracking
 from dora_spectral.engine.training import Budget, BudgetExpired, train
 from dora_spectral.reporting.results import read_json
 from dora_spectral.workflows import gsm8k_evaluation, records
@@ -69,7 +68,6 @@ def setup(tmp_path, monkeypatch):
     counts = []
     monkeypatch.setattr(records, "environment", lambda: {})
     monkeypatch.setattr(records, "export_run", lambda directory: directory)
-    monkeypatch.setattr(tracking, "answer_nll", lambda *a: 0.5)
     monkeypatch.setattr(gsm8k_evaluation, "answer_nll", lambda *a: 0.5)
 
     def evaluate(model, tokenizer, rows, config, directory, budget, device):

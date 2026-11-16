@@ -6,6 +6,7 @@ from collections import defaultdict
 import numpy as np
 
 from dora_spectral.common.io import read_json, write_csv, write_json
+from dora_spectral.reporting.curves import seed_curve
 
 
 def pyplot():
@@ -183,34 +184,7 @@ def comparison_report(directory, output, conditions, table, contrasts, margin):
     axis.legend()
     figure.savefig(figures / "final-accuracy.png")
     plt.close(figure)
-    for filename, names in (
-        ("primary-interaction", ("delta_A", "delta_D", "J")),
-        ("secondary-interaction", ("delta_E", "delta_D", "I")),
-    ):
-        if not all(name in contrasts for name in names):
-            continue
-        figure, axis = plt.subplots(figsize=(6, 3.5), constrained_layout=True)
-        axis.axvspan(-margin, margin, color="gray", alpha=0.12, label=f"±{margin:g} pp margin")
-        axis.axvline(0, color="gray", linewidth=0.8)
-        for index, name in enumerate(names):
-            row = contrasts[name]
-            lower, upper = row["paired_seed_t_95_pp"]
-            axis.errorbar(
-                row["mean_pp"],
-                index,
-                xerr=[[row["mean_pp"] - lower], [upper - row["mean_pp"]]],
-                fmt="o",
-                capsize=4,
-            )
-        axis.set(
-            yticks=range(len(names)),
-            yticklabels=names,
-            xlabel="Accuracy difference (percentage points)",
-            title="Paired-seed 95% t intervals",
-        )
-        axis.legend(fontsize=8)
-        figure.savefig(figures / f"{filename}.png")
-        plt.close(figure)
+    interaction_plots(contrasts, figures, margin)
     diagnostic_report(directory, output, table)
 
 
@@ -295,33 +269,7 @@ def trajectory_plot(rows, path, horizontal, fields):
             values = [row for row in rows if row["condition"] == condition and field in row]
             if not values:
                 continue
-            seeds = sorted({row["seed"] for row in values})
-            (line,) = axis.plot([], [], label=condition)
-            for seed in seeds:
-                trajectory = sorted(
-                    (row for row in values if row["seed"] == seed), key=lambda row: row["step"]
-                )
-                axis.plot(
-                    [row[horizontal] for row in trajectory],
-                    [row[field] for row in trajectory],
-                    color=line.get_color(),
-                    alpha=0.2,
-                    linewidth=0.8,
-                )
-            common = set.intersection(
-                *({row["step"] for row in values if row["seed"] == seed} for seed in seeds)
-            )
-            grouped = [[row for row in values if row["step"] == step] for step in sorted(common)]
-            x = [np.mean([row[horizontal] for row in group]) for group in grouped]
-            mean = np.array([np.mean([row[field] for row in group]) for group in grouped])
-            sd = np.array(
-                [
-                    np.std([row[field] for row in group], ddof=1) if len(group) > 1 else 0
-                    for group in grouped
-                ]
-            )
-            axis.plot(x, mean, marker="o", color=line.get_color())
-            axis.fill_between(x, mean - sd, mean + sd, color=line.get_color(), alpha=0.12)
+            seed_curve(axis, values, horizontal, field, label=condition)
         axis.set(
             xlabel="Optimizer steps" if horizontal == "step" else "Recorded training seconds",
             ylabel=field.replace("_", " "),
@@ -330,3 +278,44 @@ def trajectory_plot(rows, path, horizontal, fields):
     figure.suptitle("Common recorded layers per run; thin lines: seeds; band: ±1 seed SD")
     figure.savefig(path)
     plt.close(figure)
+
+
+def interaction_plots(
+    contrasts, output, margin, *, title="Paired-seed 95% t intervals", margin_label=None
+):
+    """Plot the available prespecified interactions with paired-seed intervals."""
+    plt = pyplot()
+    for filename, names in (
+        ("primary-interaction", ("delta_A", "delta_D", "J")),
+        ("secondary-interaction", ("delta_E", "delta_D", "I")),
+    ):
+        if not all(name in contrasts for name in names):
+            continue
+        figure, axis = plt.subplots(figsize=(6, 3.5), constrained_layout=True)
+        axis.axvspan(
+            -margin,
+            margin,
+            color="gray",
+            alpha=0.12,
+            label=margin_label or f"±{margin:g} pp margin",
+        )
+        axis.axvline(0, color="gray", linewidth=0.8)
+        for index, name in enumerate(names):
+            row = contrasts[name]
+            lower, upper = row["paired_seed_t_95_pp"]
+            axis.errorbar(
+                row["mean_pp"],
+                index,
+                xerr=[[row["mean_pp"] - lower], [upper - row["mean_pp"]]],
+                fmt="o",
+                capsize=4,
+            )
+        axis.set(
+            yticks=range(len(names)),
+            yticklabels=names,
+            xlabel="Accuracy difference (percentage points)",
+            title=title,
+        )
+        axis.legend(fontsize=8)
+        figure.savefig(output / f"{filename}.png")
+        plt.close(figure)

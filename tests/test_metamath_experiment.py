@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 import torch
-from test_training import tiny_model
+from support import tiny_model
 
 from dora_spectral.adapters.model import attach
 from dora_spectral.common.io import read_json, write_json

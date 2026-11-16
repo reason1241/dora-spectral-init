@@ -11,6 +11,7 @@ import numpy as np
 from dora_spectral.common.conditions import DEFAULT_CONDITIONS
 from dora_spectral.common.io import read_json, write_csv, write_json
 from dora_spectral.common.provenance import source_hashes
+from dora_spectral.reporting.comparisons import interaction_plots
 from dora_spectral.reporting.curves import learning_curve_rows, plot_learning_curves
 from dora_spectral.reporting.export import report_directory
 from dora_spectral.reporting.historical import (
@@ -50,38 +51,16 @@ def figures(directory, output, manifest, contrasts, selected):
     )
     output.mkdir(parents=True, exist_ok=True)
     active = study_conditions(manifest)
-    for filename, names in (
-        ("primary-interaction", ("delta_A", "delta_D", "J")),
-        ("secondary-interaction", ("delta_E", "delta_D", "I")),
-    ):
-        if not all(name in contrasts for name in names):
-            continue
-        figure, axis = plt.subplots(figsize=(6, 3.5), constrained_layout=True)
-        margin = manifest["practical_margin_pp"]
-        axis.axvspan(
-            -margin, margin, alpha=0.12, color="gray", label=f"±{margin:g} pp practical band"
-        )
-        axis.axvline(0, color="gray", linewidth=0.8)
-        for index, name in enumerate(names):
-            row = contrasts[name]
-            lower, upper = row["paired_seed_t_95_pp"]
-            axis.errorbar(
-                row["mean_pp"],
-                index,
-                xerr=[[row["mean_pp"] - lower], [upper - row["mean_pp"]]],
-                fmt="o",
-                capsize=4,
-            )
-        axis.set(
-            yticks=range(len(names)),
-            yticklabels=names,
-            xlabel="Accuracy difference (percentage points)",
-            title=f"Rank {manifest['config']['rank']}; {comparison_label(manifest)}\n"
-            "Paired-seed means and Student-t 95% intervals",
-        )
-        axis.legend(loc="best", fontsize=8)
-        figure.savefig(output / f"{filename}.png")
-        plt.close(figure)
+    interaction_plots(
+        contrasts,
+        output,
+        manifest["practical_margin_pp"],
+        title=(
+            f"Rank {manifest['config']['rank']}; {comparison_label(manifest)}\n"
+            "Paired-seed means and Student-t 95% intervals"
+        ),
+        margin_label=f"±{manifest['practical_margin_pp']:g} pp practical band",
+    )
     if study_mode(manifest) != "fixed":
         columns = min(4, len(active))
         rows = math.ceil(len(active) / columns)
@@ -146,39 +125,9 @@ def figures(directory, output, manifest, contrasts, selected):
     curve_rows = learning_curve_rows(directory, manifest, selected)
     write_csv(output.parent / "learning-curves.csv", curve_rows)
     plot_learning_curves(curve_rows, output, comparison_label(manifest))
-    figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
+    movement = {}
     for condition in active:
         values = {}
-        for seed in manifest["confirmation_seeds"]:
-            path = directory / f"confirmation/{condition}-s{seed}/diagnostics.jsonl"
-            records = diagnostic_records(path)
-            common = set.intersection(
-                *(set(row["layer"] for row in record["layers"]) for record in records)
-            )
-            for record in records:
-                measurements = [
-                    row["relative_net_movement"]
-                    for row in record["layers"]
-                    if row["layer"] in common
-                ]
-                values.setdefault(record["step"], []).append(float(np.mean(measurements)))
-        axis.plot(
-            sorted(values),
-            [np.mean(values[step]) for step in sorted(values)],
-            marker="o",
-            label=condition,
-        )
-    axis.set(
-        xlabel="Optimizer steps",
-        ylabel="Mean relative effective-weight movement",
-        title="Representative layers; descriptive means across paired seeds",
-    )
-    axis.legend(fontsize=8, ncol=2)
-    figure.savefig(output / "effective-movement.png")
-    plt.close(figure)
-    figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
-    for condition in active:
-        times, movement = {}, {}
         for seed in manifest["confirmation_seeds"]:
             root = directory / f"confirmation/{condition}-s{seed}"
             logs = {
@@ -189,12 +138,11 @@ def figures(directory, output, manifest, contrasts, selected):
             }
             records = diagnostic_records(root / "diagnostics.jsonl")
             common = set.intersection(
-                *(set(row["layer"] for row in record["layers"]) for record in records)
+                *({row["layer"] for row in record["layers"]} for record in records)
             )
             for record in records:
                 step = record["step"]
-                times.setdefault(step, []).append(logs[step] if step else 0)
-                movement.setdefault(step, []).append(
+                value = float(
                     np.mean(
                         [
                             row["relative_net_movement"]
@@ -203,20 +151,28 @@ def figures(directory, output, manifest, contrasts, selected):
                         ]
                     )
                 )
-        axis.plot(
-            [np.mean(times[step]) for step in sorted(times)],
-            [np.mean(movement[step]) for step in sorted(times)],
-            marker="o",
-            label=condition,
+                values.setdefault(step, []).append((step, logs[step] if step else 0, value))
+        movement[condition] = [np.mean(values[step], axis=0) for step in sorted(values)]
+    for name, column, xlabel in (
+        ("effective-movement", 0, "Optimizer steps"),
+        ("effective-movement-time", 1, "Recorded training seconds"),
+    ):
+        figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
+        for condition, values in movement.items():
+            axis.plot(
+                [row[column] for row in values],
+                [row[2] for row in values],
+                marker="o",
+                label=condition,
+            )
+        axis.set(
+            xlabel=xlabel,
+            ylabel="Mean relative effective-weight movement",
+            title="Representative layers; descriptive means across paired seeds",
         )
-    axis.set(
-        xlabel="Recorded training seconds",
-        ylabel="Mean relative effective-weight movement",
-        title="Representative layers; descriptive means across paired seeds",
-    )
-    axis.legend(fontsize=8, ncol=2)
-    figure.savefig(output / "effective-movement-time.png")
-    plt.close(figure)
+        axis.legend(fontsize=8, ncol=2)
+        figure.savefig(output / f"{name}.png")
+        plt.close(figure)
 
 
 def failure_records(directory):

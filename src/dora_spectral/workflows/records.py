@@ -5,9 +5,10 @@ import importlib.metadata
 import json
 import sys
 
+from dora_spectral.common.io import write_json
 from dora_spectral.common.provenance import environment, source_hashes, utc_now
 from dora_spectral.common.streams import STREAM_VERSION, data_order_stream
-from dora_spectral.engine.training import BudgetExpired, write_json
+from dora_spectral.engine.training import BudgetExpired
 from dora_spectral.reporting.export import export_run
 
 

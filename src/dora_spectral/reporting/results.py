@@ -1,14 +1,11 @@
 """Read saved predictions and validate scoring, pairing, and provenance."""
 
 import hashlib
-import json
 from fractions import Fraction
 
 import numpy as np
 
-
-def read_json(path):
-    return json.loads(path.read_text())
+from dora_spectral.common.io import read_json
 
 
 def validated_predictions(path, *, parse_answer, expected_ids):

@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import torch
-from test_training import tiny_model
+from support import tiny_model
 
 from dora_spectral.adapters.model import attach
-from dora_spectral.engine import tracking
 from dora_spectral.engine.training import Budget, BudgetExpired, train, write_json
+from dora_spectral.evaluation import evaluation_state
 from dora_spectral.workflows import gsm8k_evaluation
 from dora_spectral.workflows.runs import Measurements
 
@@ -122,7 +122,7 @@ def test_evaluation_restores_state_even_on_error(setup):
         random.getstate(),
         np.random.get_state(),
     )
-    with pytest.raises(BudgetExpired), tracking.evaluation_state(model, tokenizer):
+    with pytest.raises(BudgetExpired), evaluation_state(model, tokenizer):
         model.eval()
         model.config.use_cache = True
         tokenizer.padding_side = "left"
@@ -145,7 +145,7 @@ def test_resume_retries_measurement_without_repeating_updates(
     model, rows, config, metadata = setup
     reference = copy.deepcopy(model)
     train(reference, rows, config, 0, 3, tmp_path / "plain", Budget(1000), metadata, "cpu")
-    original = tracking.answer_nll
+    original = gsm8k_evaluation.answer_nll
     calls = 0
 
     def interrupted(*args, **kwargs):
@@ -156,7 +156,6 @@ def test_resume_retries_measurement_without_repeating_updates(
             raise failure()
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(tracking, "answer_nll", interrupted)
     monkeypatch.setattr(gsm8k_evaluation, "answer_nll", interrupted)
     tokenizer = SimpleNamespace(padding_side="right")
     root = tmp_path / "resume"
@@ -177,33 +176,32 @@ def test_resume_retries_measurement_without_repeating_updates(
 
 def test_endpoint_reuses_predictions_and_loss(setup, tmp_path, monkeypatch):
     model, rows, config, _ = setup
-    tokenizer = SimpleNamespace(padding_side="right")
-    schedule = {name: {"steps": [3], "examples": 2} for name in ("accuracy", "loss")}
-    predictions = [
-        {"id": i, "correct": bool(i), "truncated": False, "parsed": "1"} for i in range(2)
-    ]
+    config = dict(config, epochs=1)
 
     def unexpected(*args, **kwargs):
         pytest.fail("endpoint should reuse its evaluation")
 
-    monkeypatch.setattr(tracking, "evaluate", unexpected)
-    monkeypatch.setattr(tracking, "answer_nll", unexpected)
-    write_json(tmp_path / "training-summary.json", {"cumulative_examples": 6})
-    for _ in range(2):  # idempotent on retry
-        tracking.record_evaluation(
-            model,
-            tokenizer,
-            rows,
-            config,
-            schedule,
-            3,
-            tmp_path,
-            Budget(1000),
-            "cpu",
-            existing={"predictions": predictions, "metrics": {"answer_nll": 0.5, "seconds": 2}},
-            existing_nll_seconds=1,
-        )
-    result = json.loads((tmp_path / "tracking/step-3/accuracy.json").read_text())
-    assert result["accuracy"] == 50
-    assert result["evaluation_seconds"] == 3
+    monkeypatch.setattr(gsm8k_evaluation, "answer_nll", unexpected)
+    monkeypatch.setattr(gsm8k_evaluation, "evaluate_gsm8k", unexpected)
+    write_json(
+        tmp_path / "development-step-1/metrics.json",
+        {"answer_nll": 0.5, "answer_nll_seconds": 1, "seconds": 2},
+    )
+    _, measure = gsm8k_evaluation.development_evaluator(
+        model,
+        SimpleNamespace(padding_side="right"),
+        rows,
+        rows,
+        config=config,
+        measurements=Measurements(loss_steps=("final",), loss_examples=2, epoch_counts=(2,)),
+        directory=tmp_path,
+        budget=Budget(1000),
+        device="cpu",
+    )
+    for _ in range(2):
+        measure(1, {"cumulative_examples": 6})
+    result = json.loads((tmp_path / "tracking/step-1/loss.json").read_text())
+    assert result["answer_nll"] == 0.5
+    assert result["evaluation_seconds"] == 1
     assert result["example_ids"] == [0, 1]
+    assert result["cumulative_examples"] == 6

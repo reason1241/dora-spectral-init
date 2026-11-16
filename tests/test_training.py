@@ -3,7 +3,7 @@ from fractions import Fraction
 
 import pytest
 import torch
-from transformers import Qwen2Config, Qwen2ForCausalLM
+from support import tiny_model
 
 from dora_spectral.adapters.model import CONDITIONS, adapter_state, attach, load_adapter_state
 from dora_spectral.engine.data import collate
@@ -80,21 +80,6 @@ def test_shifted_token_loss_and_accumulation():
     full_gradient = torch.autograd.grad(loss, logits, retain_graph=True)[0]
     accumulated = sum(target_loss(logits[i : i + 1], labels[i : i + 1]) / total for i in range(2))
     torch.testing.assert_close(torch.autograd.grad(accumulated, logits)[0], full_gradient)
-
-
-def tiny_model():
-    torch.manual_seed(5)
-    return Qwen2ForCausalLM(
-        Qwen2Config(
-            vocab_size=32,
-            hidden_size=16,
-            intermediate_size=32,
-            num_hidden_layers=1,
-            num_attention_heads=2,
-            num_key_value_heads=1,
-            attention_dropout=0,
-        )
-    )
 
 
 @pytest.mark.parametrize("condition", CONDITIONS)

@@ -4,11 +4,8 @@ import json
 
 import numpy as np
 
+from dora_spectral.common.io import read_json
 from dora_spectral.common.schedules import tracking_settings
-
-
-def read_json(path):
-    return json.loads(path.read_text())
 
 
 def learning_curve_rows(directory, manifest, selected):
@@ -143,35 +140,17 @@ def plot_learning_curves(rows, output, comparison, metrics=("accuracy", "answer_
                 signatures = {r["example_ids_json"] for r in values}
                 if len(signatures) != 1:
                     raise ValueError("cannot combine curves with different evaluation subsets")
-                seeds = sorted({r["seed"] for r in values})
-                color = colors[index % len(colors)]
-                for seed in seeds:
-                    trajectory = [r for r in values if r["seed"] == seed]
-                    axis.plot(
-                        [r[horizontal] for r in trajectory],
-                        [r["value"] for r in trajectory],
-                        color=color,
-                        alpha=0.2,
-                        linewidth=0.8,
-                    )
-                # Aggregate only steps present in every seed; never interpolate missing results.
-                common = set.intersection(
-                    *({r["step"] for r in values if r["seed"] == seed} for seed in seeds)
-                )
-                grouped = [[r for r in values if r["step"] == step] for step in sorted(common)]
-                x = [np.mean([r[horizontal] for r in group]) for group in grouped]
-                mean = np.array([np.mean([r["value"] for r in group]) for group in grouped])
-                sd = np.array(
-                    [
-                        np.std([r["value"] for r in group], ddof=1) if len(group) > 1 else 0
-                        for group in grouped
-                    ]
-                )
                 first = values[0]
                 gamma = f"{first['gamma']:g}" if condition not in {"L0", "D0"} else "unused"
-                label = f"{condition}, γ={gamma}, LR={first['learning_rate']:g}"
-                axis.plot(x, mean, marker="o", markersize=3, color=color, label=label)
-                axis.fill_between(x, mean - sd, mean + sd, color=color, alpha=0.12)
+                seed_curve(
+                    axis,
+                    values,
+                    horizontal,
+                    "value",
+                    color=colors[index % len(colors)],
+                    label=f"{condition}, γ={gamma}, LR={first['learning_rate']:g}",
+                    markersize=3,
+                )
             label = {
                 "step": "Optimizer steps",
                 "training_seconds": "Recorded training seconds",
@@ -188,3 +167,37 @@ def plot_learning_curves(rows, output, comparison, metrics=("accuracy", "answer_
         figure.suptitle(f"Rank {rank}; {comparison}. Thin lines: seeds; band: ±1 seed SD")
         figure.savefig(output / f"learning-curves-{filename}.png")
         plt.close(figure)
+
+
+def seed_curve(axis, rows, horizontal, value, *, label, color=None, markersize=6):
+    """Draw seed trajectories and mean ± SD at steps observed in every seed."""
+    mean_label = label if color is not None else None
+    if color is None:
+        (line,) = axis.plot([], [], label=label)
+        color = line.get_color()
+    seeds = sorted({row["seed"] for row in rows})
+    for seed in seeds:
+        trajectory = sorted(
+            (row for row in rows if row["seed"] == seed), key=lambda row: row["step"]
+        )
+        axis.plot(
+            [row[horizontal] for row in trajectory],
+            [row[value] for row in trajectory],
+            color=color,
+            alpha=0.2,
+            linewidth=0.8,
+        )
+    common = set.intersection(
+        *({row["step"] for row in rows if row["seed"] == seed} for seed in seeds)
+    )
+    grouped = [[row for row in rows if row["step"] == step] for step in sorted(common)]
+    x = [np.mean([row[horizontal] for row in group]) for group in grouped]
+    mean = np.array([np.mean([row[value] for row in group]) for group in grouped])
+    sd = np.array(
+        [
+            np.std([row[value] for row in group], ddof=1) if len(group) > 1 else 0
+            for group in grouped
+        ]
+    )
+    axis.plot(x, mean, marker="o", markersize=markersize, color=color, label=mean_label)
+    axis.fill_between(x, mean - sd, mean + sd, color=color, alpha=0.12)

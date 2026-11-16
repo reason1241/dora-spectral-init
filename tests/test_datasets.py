@@ -199,7 +199,7 @@ def test_gsm_training_keeps_original_split_and_can_sample(prepared, tmp_path):
 
 def test_mixed_data_runs_real_training_and_gsm_callback(prepared, tmp_path, monkeypatch):
     import torch
-    from test_training import tiny_model
+    from support import tiny_model
 
     from dora_spectral.adapters.model import attach
     from dora_spectral.engine.training import Budget

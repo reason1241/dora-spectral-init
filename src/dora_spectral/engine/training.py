@@ -7,7 +7,6 @@ import random
 import time
 
 import torch
-from torch.nn import functional as F
 
 from dora_spectral.adapters.model import adapter_state, load_adapter_state
 from dora_spectral.common.io import write_json as write_json
@@ -15,6 +14,7 @@ from dora_spectral.common.schedules import resolve_steps
 from dora_spectral.common.streams import data_order_stream
 from dora_spectral.engine.data import collate
 from dora_spectral.engine.diagnostics import MovementRecorder, counterfactual
+from dora_spectral.evaluation import target_loss, token_count
 
 
 class NumericalFailure(RuntimeError):
@@ -77,20 +77,6 @@ def measure_time(totals, name, device="cuda"):
         if device == "cuda":
             torch.cuda.synchronize()
         totals[name] = totals.get(name, 0.0) + time.monotonic() - began
-
-
-def target_loss(logits, labels):
-    """Sum shifted answer-token losses, leaving window normalization to the caller."""
-    return F.cross_entropy(
-        logits[:, :-1].float().reshape(-1, logits.shape[-1]),
-        labels[:, 1:].reshape(-1),
-        ignore_index=-100,
-        reduction="sum",
-    )
-
-
-def token_count(batch):
-    return int((batch["labels"][:, 1:] != -100).sum())
 
 
 def epoch_windows(rows, seed, batch_size, epochs):
@@ -175,7 +161,7 @@ def train(
         with measure_time(timings, "checkpoint_io", device):
             save_checkpoint(path, model, optimizer, completed, metadata)
 
-    history = []
+    completed = start_step
     log_path = directory / "training.jsonl"
     previous_seconds = 0
     previous_records = []
@@ -338,7 +324,7 @@ def train(
                 "padded_tokens": padded,
                 "elapsed_seconds": elapsed(),
             }
-            history.append(record)
+            completed = step + 1
             with (directory / "training.jsonl").open("a") as handle:
                 handle.write(json.dumps(record) + "\n")
             write_json(directory / "budget-progress.json", {"spent_seconds": budget.elapsed})
@@ -353,13 +339,11 @@ def train(
                 measurement(step + 1)
     except BudgetExpired:
         # Discard a partial accumulation window; preserve the last completed update.
-        completed = history[-1]["step"] if history else start_step
         checkpoint(completed)
         raise
     finally:
         write_json(timing_path, timings)
         write_json(elapsed_path, {"seconds": elapsed()})
-    completed = history[-1]["step"] if history else start_step
     checkpoint(completed)
     write_json(timing_path, timings)
     write_json(elapsed_path, {"seconds": elapsed()})

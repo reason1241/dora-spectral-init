@@ -5,9 +5,23 @@ import random
 
 import numpy as np
 import torch
+from torch.nn import functional as F
 
 from dora_spectral.engine.data import collate
-from dora_spectral.engine.training import target_loss, token_count
+
+
+def target_loss(logits, labels):
+    """Sum shifted answer-token losses, leaving window normalization to the caller."""
+    return F.cross_entropy(
+        logits[:, :-1].float().reshape(-1, logits.shape[-1]),
+        labels[:, 1:].reshape(-1),
+        ignore_index=-100,
+        reduction="sum",
+    )
+
+
+def token_count(batch):
+    return int((batch["labels"][:, 1:] != -100).sum())
 
 
 @contextlib.contextmanager

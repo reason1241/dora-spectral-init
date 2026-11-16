@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-from dora_spectral.engine.training import write_json
+from dora_spectral.common.io import write_json
 from dora_spectral.tasks.gsm8k import encode_example, parse_answer, prepare_examples
 
 

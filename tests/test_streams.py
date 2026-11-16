@@ -3,7 +3,7 @@ import random
 
 import pytest
 import torch
-from test_training import tiny_model
+from support import tiny_model
 
 from dora_spectral.adapters.model import adapter_state, attach
 from dora_spectral.common.streams import (

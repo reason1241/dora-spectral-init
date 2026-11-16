@@ -153,7 +153,7 @@ def test_restored_checkpoint_resumes_same_training_trajectory(experiment_root, t
     import copy
 
     import torch
-    from test_training import tiny_model
+    from support import tiny_model
 
     from dora_spectral.adapters.model import attach
     from dora_spectral.common.provenance import record_provenance

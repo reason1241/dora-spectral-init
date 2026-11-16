@@ -6,8 +6,8 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass
 
+from dora_spectral.common.io import write_json
 from dora_spectral.engine.data import encode_completion
-from dora_spectral.engine.training import write_json
 from dora_spectral.evaluation import generate_responses
 from dora_spectral.tasks.gsm8k_answers import parse_answer, score_answer
 
@@ -86,19 +86,6 @@ def prepare_examples(examples, tokenizer, *, max_length=1024, validation_example
         },
     }
     return PreparedData(encoded, metadata)
-
-
-def load_gsm8k(tokenizer, *, revision, dataset_id="openai/gsm8k", max_length=1024):
-    from datasets import load_dataset
-
-    rows = load_dataset(
-        "parquet",
-        data_files={
-            "train": f"hf://datasets/{dataset_id}@{revision}/main/train-00000-of-00001.parquet"
-        },
-        split="train",
-    )
-    return prepare_examples(rows, tokenizer, max_length=max_length)
 
 
 def score_predictions(rows, responses):

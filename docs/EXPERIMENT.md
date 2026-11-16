@@ -64,8 +64,7 @@ Standard PEFT export/merge does not reconstruct the controlled correction.
   answer-token loss and generates responses while preserving training state.
 - [runs.py](../src/dora_spectral/workflows/runs.py) trains or evaluates supplied
   models and rows. Experiment functions load components and attach adapters.
-- [tracking.py](../src/dora_spectral/engine/tracking.py),
-  [gsm8k_evaluation.py](../src/dora_spectral/workflows/gsm8k_evaluation.py), and
+- [gsm8k_evaluation.py](../src/dora_spectral/workflows/gsm8k_evaluation.py), and
   [math_metrics.py](../src/dora_spectral/workflows/math_metrics.py) implement the
   experiments' development measurements.
 - [validation.py](../src/dora_spectral/workflows/validation.py) implements the

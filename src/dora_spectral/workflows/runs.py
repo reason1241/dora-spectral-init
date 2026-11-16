@@ -6,7 +6,8 @@ from pathlib import Path
 
 import torch
 
-from dora_spectral.engine.training import Budget, train, write_json
+from dora_spectral.common.io import write_json
+from dora_spectral.engine.training import Budget, train
 from dora_spectral.workflows.execution import budget_signals
 from dora_spectral.workflows.records import record_invocation, write_metadata
 

@@ -102,3 +102,26 @@ def test_gsm8k_formatting_masking_and_prediction_contract():
     assert prediction["correct"] is True
     responses[0]["truncated"] = True
     assert score_predictions([row], responses)[0]["correct"] is False
+
+
+def test_evaluation_imports_without_training_or_adapter_dependencies():
+    import subprocess
+    import sys
+
+    script = """
+import importlib.abc, sys
+class Block(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, *args):
+        names = ('peft', 'transformers', 'dora_spectral.engine.training',
+                 'dora_spectral.adapters', 'dora_spectral.workflows')
+        if any(fullname == name or fullname.startswith(name + '.') for name in names):
+            raise AssertionError(fullname)
+sys.meta_path.insert(0, Block())
+from dora_spectral.evaluation import target_loss, token_count, answer_nll, generate_responses
+assert all(callable(f) for f in (target_loss, token_count, answer_nll, generate_responses))
+"""
+    # Allow posix_spawn instead of forking initialized native thread pools.
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, close_fds=False
+    )
+    assert result.returncode == 0, result.stderr

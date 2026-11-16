@@ -31,19 +31,16 @@ all study stages, and analysis in order, with separate files per rank. Repeat th
 command in a later allocation to resume. See the [automatic pipeline guide](docs/RUN_STUDY.md#automatic-pipeline-for-each-team-member)
 for recipes, time budgets, and output paths.
 
-To run several ranks sequentially with fixed LR/gamma and early development-loss measurements:
+For the fixed-setting rank comparison, use the Python experiment:
 
 ```bash
-.venv/bin/python scripts/run_pipeline.py --ranks 4 8 16 32 \
-  --config configs/rank_sensitivity.yaml \
-  --directory runs/fixed-rank-sweep --wall-hours 16
+.venv/bin/python -m experiments.rank_sensitivity run --ranks 4 8 16 32 \
+  --directory runs/fixed-rank-sweep-v2 --wall-hours 16
 ```
 
-The recipe uses four conditions (A-S/A-R/D-S/D-R), base LR `1e-4`, and gamma `1`.
-It locks settings directly and skips search/promotion and the separate exact-gradient
-diagnostic trajectories. Confirm these values before starting. All ranks share the
-invocation's time budget and resume with the same command. Omitting `conditions` and
-`study_mode` in other recipes preserves the default eight-condition search protocol.
+Add `--dry-run` to list its paired runs. The experiment uses A-S/A-R/D-S/D-R,
+seeds 101/202/303, LR `1e-4`, and gamma `1`. Repeat the command to resume.
+See the [experiment guide](experiments/README.md) for stages, measurements, and outputs.
 
 ## 1. Problem Statement
 

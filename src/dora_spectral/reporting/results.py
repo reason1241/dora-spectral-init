@@ -37,10 +37,14 @@ def validated_predictions(path, *, parse_answer, expected_ids):
     return rows
 
 
-def load_test_results(directory, manifest, selected, conditions, *, parse_answer, expected_ids):
+def load_test_results(
+    directory, manifest, selected, conditions, *, parse_answer, expected_ids, identity_path=None
+):
     """Load study results into paired outcome arrays and per-seed records."""
     expected_ids = list(expected_ids)
-    selection_sha256 = hashlib.sha256((directory / "selection.json").read_bytes()).hexdigest()
+    identity_key = "selection_sha256" if identity_path is None else "settings_sha256"
+    identity_path = directory / "selection.json" if identity_path is None else identity_path
+    identity_sha256 = hashlib.sha256(identity_path.read_bytes()).hexdigest()
 
     def predictions_at(path):
         return validated_predictions(path, parse_answer=parse_answer, expected_ids=expected_ids)
@@ -57,7 +61,7 @@ def load_test_results(directory, manifest, selected, conditions, *, parse_answer
             if (
                 metadata["source_sha256"] != manifest["source_sha256"]
                 or metadata["data_sha256"] != manifest["data_sha256"]
-                or metadata["selection_sha256"] != selection_sha256
+                or metadata[identity_key] != identity_sha256
             ):
                 raise ValueError(f"test provenance mismatch: {path}")
             winner = selected["winners"][condition]
@@ -98,3 +102,9 @@ def load_test_results(directory, manifest, selected, conditions, *, parse_answer
             )
         correct.append(block)
     return np.asarray(correct), table, selected
+
+
+def finished(directory):
+    """Return whether the run's last attempt completed successfully."""
+    path = directory / "status.json"
+    return path.exists() and read_json(path)["status"] == "complete"

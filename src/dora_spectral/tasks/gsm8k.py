@@ -5,11 +5,10 @@ import re
 import time
 from collections import defaultdict
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
-from fractions import Fraction
 
 from dora_spectral.engine.training import write_json
 from dora_spectral.evaluation import generate_responses
+from dora_spectral.tasks.gsm8k_answers import parse_answer, score_answer
 
 
 def digest(value: str) -> str:
@@ -45,32 +44,6 @@ def encode_example(tokenizer, example: dict) -> dict:
     answer = " " + re.sub(r"<<.*?>>", "", example["answer"])
     target = tokenizer.encode(answer, add_special_tokens=False) + [tokenizer.eos_token_id]
     return {**example, "input_ids": prefix + target, "labels": [-100] * len(prefix) + target}
-
-
-def parse_answer(text: str) -> Fraction | None:
-    if "####" not in text:
-        return None
-    value = text.rsplit("####", 1)[1].strip()
-    match = re.fullmatch(
-        r"([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:/[+-]?\d+)?)\s*[.!]?", value
-    )
-    if not match:
-        return None
-    try:
-        value = match[1].replace(",", "")
-        if "/" in value:
-            numerator, denominator = value.split("/")
-            return Fraction(Decimal(numerator)) / Fraction(Decimal(denominator))
-        return Fraction(Decimal(value))
-    except (InvalidOperation, ValueError, ZeroDivisionError):
-        return None
-
-
-def score_answer(text: str, reference: str, truncated: bool = False) -> bool:
-    predicted, expected = parse_answer(text), parse_answer(reference)
-    return (
-        not truncated and predicted is not None and expected is not None and predicted == expected
-    )
 
 
 @dataclass

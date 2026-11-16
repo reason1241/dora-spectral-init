@@ -1,6 +1,5 @@
 """Validate completed studies and produce CSV tables, reports, and figures."""
 
-import csv
 import importlib.metadata
 import json
 import math
@@ -8,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from dora_spectral.common.io import write_csv
 from dora_spectral.reporting.curves import learning_curve_rows, plot_learning_curves
 from dora_spectral.reporting.export import report_directory
 from dora_spectral.reporting.results import load_test_results
@@ -46,16 +46,6 @@ def load_confirmed(directory, manifest):
         parse_answer=parse_answer,
         expected_ids=range(1319),
     )
-
-
-def write_csv(path, rows, fields=None):
-    if not rows and fields is None:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields or list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
 
 
 def diagnostic_records(path):

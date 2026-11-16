@@ -26,3 +26,27 @@ def load_model(
     if gradient_checkpointing:
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     return model
+
+
+def require_gpu():
+    """Require native BF16 CUDA support for the research training recipe."""
+    if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported(including_emulation=False):
+        raise RuntimeError("run requires a GPU with native BF16 support")
+
+
+def load_components(config, device="cuda"):
+    """Load the tokenizer and base model on the training device."""
+    import gc
+
+    gc.collect()
+    if device == "cuda":
+        torch.cuda.empty_cache()
+    tokenizer = load_tokenizer(config["model"], revision=config["model_revision"])
+    model = load_model(
+        config["model"],
+        revision=config["model_revision"],
+        device=device,
+        attention_backend=config["attention_backend"],
+        gradient_checkpointing=config["gradient_checkpointing"],
+    )
+    return model, tokenizer

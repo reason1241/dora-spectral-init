@@ -1,4 +1,5 @@
 import hashlib
+import importlib.metadata
 import json
 import os
 import subprocess
@@ -8,7 +9,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from dora_spectral.engine.training import BudgetExpired
 from dora_spectral.reporting.export import export_run, export_runs
+from dora_spectral.workflows import records
 
 
 def write_json(path, value):
@@ -185,9 +188,11 @@ def test_runner_automatically_exports_each_outcome(tmp_path, monkeypatch, outcom
     monkeypatch.setattr(experiment.torch.cuda, "is_available", lambda: True)
     monkeypatch.setattr(experiment.torch.cuda, "is_bf16_supported", lambda **kwargs: True)
     monkeypatch.setattr(experiment.signal, "signal", lambda *args: None)
-    monkeypatch.setattr(experiment.importlib.metadata, "version", lambda name: "test-version")
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: "test-version")
     monkeypatch.setattr(
-        experiment, "environment", lambda: {"git_commit": "run-commit", "user": "mchoi345"}
+        records,
+        "environment",
+        lambda: {"git_commit": "run-commit", "user": "mchoi345"},
     )
     monkeypatch.setattr(
         AutoTokenizer,
@@ -199,7 +204,7 @@ def test_runner_automatically_exports_each_outcome(tmp_path, monkeypatch, outcom
 
     def training(*args):
         if outcome == "interrupted":
-            raise experiment.BudgetExpired()
+            raise BudgetExpired()
         if outcome == "failed":
             raise RuntimeError("training failed")
 

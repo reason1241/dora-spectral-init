@@ -3,11 +3,9 @@
 import argparse
 import contextlib
 import hashlib
-import importlib.metadata
 import json
 import math
 import signal
-import sys
 import time
 from pathlib import Path
 
@@ -15,141 +13,18 @@ import torch
 import yaml
 
 from dora_spectral.adapters.model import CONDITIONS, attach
-from dora_spectral.common.provenance import source_hashes
-from dora_spectral.common.streams import STREAM_VERSION, data_order_stream
 from dora_spectral.engine.tracking import record_evaluation, train_with_tracking
 from dora_spectral.engine.training import (
     Budget,
-    BudgetExpired,
     train,
     write_json,
 )
 from dora_spectral.evaluation import answer_nll
 from dora_spectral.models import load_model
-from dora_spectral.reporting.export import environment, export_run, utc_now
-from dora_spectral.tasks.gsm8k import encode_example, parse_answer, prepare_examples
 from dora_spectral.tasks.gsm8k import evaluate_gsm8k as evaluate
+from dora_spectral.tasks.gsm8k_data import load_prepared, prepare, prepare_test
 from dora_spectral.workflows.config import validate_config
-
-
-def prepare(config, directory):
-    """CPU-only downloads/preprocessing; official test is never loaded."""
-    from datasets import load_dataset
-    from transformers import AutoTokenizer
-
-    directory.mkdir(parents=True, exist_ok=True)
-    protocol_path = directory / "prepared.json"
-    if protocol_path.exists():
-        return load_prepared(config, directory)[0]
-    model_revision = config["model_revision"]
-    dataset_revision = config["dataset_revision"]
-    tokenizer = AutoTokenizer.from_pretrained(config["model"], revision=model_revision)
-    dataset = load_dataset(
-        "parquet",
-        data_files={
-            "train": f"hf://datasets/{config['dataset']}@"
-            f"{dataset_revision}/main/train-00000-of-00001.parquet"
-        },
-        split="train",
-    )
-    data = prepare_examples(
-        dataset,
-        tokenizer,
-        max_length=config["max_length"],
-        validation_examples=config["validation_examples"],
-    )
-    encoded = data.examples
-    encoded_path = directory / "examples.json"
-    write_json(encoded_path, encoded)
-    saved = {
-        "config": config,
-        "model_revision": model_revision,
-        "dataset_revision": dataset_revision,
-        **data.metadata,
-        "examples_sha256": hashlib.sha256(encoded_path.read_bytes()).hexdigest(),
-    }
-    write_json(protocol_path, saved)
-    return saved
-
-
-def load_prepared(config, directory):
-    prepared = json.loads((directory / "prepared.json").read_text())
-    encoded_path = directory / "examples.json"
-    if hashlib.sha256(encoded_path.read_bytes()).hexdigest() != prepared["examples_sha256"]:
-        raise ValueError("prepared-data checksum mismatch")
-    for key in ("model", "dataset", "max_length", "validation_examples"):
-        if key not in config and key not in prepared["config"]:
-            continue
-        if config[key] != prepared["config"][key]:
-            raise ValueError(f"prepared-data configuration mismatch: {key}")
-    for key in ("model_revision", "dataset_revision"):
-        if config[key] != prepared[key]:
-            raise ValueError(f"prepared-data revision mismatch: {key}")
-    return prepared, json.loads(encoded_path.read_text())
-
-
-def runtime_versions():
-    return {
-        name: importlib.metadata.version(name)
-        for name in ("torch", "transformers", "peft", "datasets")
-    }
-
-
-def run_metadata(config, condition, seed, prepared):
-    return {
-        "backend": "peft-controlled-v1",
-        "config": config.copy(),
-        "condition": condition,
-        "seed": seed,
-        "random_streams": {
-            "version": STREAM_VERSION,
-            "data_order_seed": data_order_stream(seed),
-        },
-        "data_sha256": prepared["examples_sha256"],
-        "source_sha256": source_hashes(),
-        "versions": runtime_versions(),
-    }
-
-
-def write_metadata(directory, metadata):
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / "run.json"
-    if path.exists() and json.loads(path.read_text()) != metadata:
-        raise ValueError("run directory already belongs to a different experiment")
-    write_json(path, metadata)
-
-
-@contextlib.contextmanager
-def record_invocation(directory, reports, budget, **details):
-    invocation = {
-        "started_at": utc_now(),
-        "status": "running",
-        "environment": environment(),
-        **details,
-    }
-    write_json(directory / "status.json", invocation)
-    try:
-        yield invocation
-    except BudgetExpired:
-        invocation["status"] = "interrupted"
-    except BaseException as error:
-        invocation.update(
-            status="failed", error={"type": type(error).__name__, "message": str(error)}
-        )
-        raise
-    finally:
-        invocation.update(seconds=budget.elapsed, finished_at=utc_now())
-        with (directory / "invocations.jsonl").open("a") as handle:
-            handle.write(json.dumps(invocation) + "\n")
-        write_json(directory / "status.json", invocation)
-        try:
-            destination = export_run(directory, reports)
-            print(f"Experiment evidence: {destination}", flush=True)
-        except (OSError, ValueError) as error:
-            if invocation["status"] == "failed":
-                print(f"Evidence export failed: {error}", file=sys.stderr, flush=True)
-            else:
-                raise
+from dora_spectral.workflows.records import record_invocation, run_metadata, write_metadata
 
 
 def require_gpu():
@@ -312,47 +187,6 @@ def run(args, config):
                 )
         invocation["status"] = "complete"
     return 0 if invocation["status"] == "complete" else 1
-
-
-def prepare_test(config, directory):
-    """Called only after study authorization; never filter the official test questions."""
-    from datasets import load_dataset
-    from transformers import AutoTokenizer
-
-    path, metadata_path = directory / "test-examples.json", directory / "test-prepared.json"
-    expected = {
-        key: config[key] for key in ("model", "model_revision", "dataset", "dataset_revision")
-    }
-    if metadata_path.exists():
-        metadata = json.loads(metadata_path.read_text())
-        if (
-            metadata["revisions"] != expected
-            or hashlib.sha256(path.read_bytes()).hexdigest() != metadata["sha256"]
-        ):
-            raise ValueError("official-test preparation provenance mismatch")
-        return json.loads(path.read_text()), metadata
-    tokenizer = AutoTokenizer.from_pretrained(config["model"], revision=config["model_revision"])
-    dataset = load_dataset(
-        "parquet",
-        data_files={
-            "test": f"hf://datasets/{config['dataset']}@"
-            f"{config['dataset_revision']}/main/test-00000-of-00001.parquet"
-        },
-        split="test",
-    )
-    if len(dataset) != 1319:
-        raise ValueError("expected all 1,319 GSM8K test questions")
-    rows = [encode_example(tokenizer, {**row, "id": index}) for index, row in enumerate(dataset)]
-    if any(parse_answer(row["answer"]) is None for row in rows):
-        raise ValueError("invalid test reference answer")
-    write_json(path, rows)
-    metadata = {
-        "revisions": expected,
-        "count": len(rows),
-        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-    }
-    write_json(metadata_path, metadata)
-    return rows, metadata
 
 
 def score_test(args, config):

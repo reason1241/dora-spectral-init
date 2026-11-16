@@ -1,5 +1,5 @@
 from dora_spectral.common import provenance
-from dora_spectral.workflows import experiment, study
+from dora_spectral.workflows import records, study
 
 
 def test_nested_sources_are_distinct_and_changes_are_detected(tmp_path, monkeypatch):
@@ -12,7 +12,7 @@ def test_nested_sources_are_distinct_and_changes_are_detected(tmp_path, monkeypa
     (tmp_path / "checkpoint.pt").write_bytes(b"not source")
 
     before = study.sources()
-    assert before == experiment.source_hashes()
+    assert before == records.source_hashes()
     assert set(before) == {"adapters/__init__.py", "engine/__init__.py", "engine/training.py"}
 
     source.write_text("changed")

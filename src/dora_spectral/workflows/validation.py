@@ -27,15 +27,10 @@ from dora_spectral.engine.training import (
     write_json,
 )
 from dora_spectral.evaluation import answer_nll
-from dora_spectral.models import load_model
+from dora_spectral.models import load_model, require_gpu
 from dora_spectral.tasks.gsm8k import evaluate_gsm8k as evaluate
-from dora_spectral.workflows.experiment import (
-    load_prepared,
-    record_invocation,
-    require_gpu,
-    run_metadata,
-    write_metadata,
-)
+from dora_spectral.tasks.gsm8k_data import load_prepared
+from dora_spectral.workflows.records import record_invocation, run_metadata, write_metadata
 
 
 @contextlib.contextmanager
@@ -112,7 +107,7 @@ def gradient_checks(weight):
     return results
 
 
-def validate(args, config):
+def validate(args, config, *, budget=None):
     from transformers import AutoTokenizer
 
     require_gpu()
@@ -120,7 +115,7 @@ def validate(args, config):
     config = dict(config, learning_rate=1e-4, gamma=1.0, counterfactuals=False)
     metadata = run_metadata(config, "VALIDATION", 0, prepared)
     write_metadata(args.directory, metadata)
-    budget = Budget(args.seconds)
+    budget = budget if budget is not None else Budget(args.seconds)
     result = {
         "passed": False,
         "config": metadata["config"],

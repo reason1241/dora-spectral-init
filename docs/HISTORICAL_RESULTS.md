@@ -39,3 +39,39 @@ No historical reports or raw evidence were moved or deleted in this output migra
 Archive tooling is documented in [outputs](OUTPUTS.md). Before deleting any originals,
 locate the raw evidence and checkpoints, inventory completion/failures/selections,
 store an archive in durable team storage, and verify a restore.
+
+## Retired launchers
+
+The last revision containing both `scripts/run_pipeline.py` and
+`scripts/run_study.py`, their polling/Telegram helpers, the example notification
+configuration, and the full launcher instructions in `docs/RUN_STUDY.md` is:
+
+```text
+89ee6a4390c62a62fc89bf60a99a34e87efe5264
+```
+
+Read those instructions without changing the current checkout:
+
+```bash
+git show 89ee6a4390c62a62fc89bf60a99a34e87efe5264:docs/RUN_STUDY.md
+```
+
+That revision is a reference for the removed launchers, not a universal resume
+revision for historical results. Actual historical execution must use the source
+revision and dependencies recorded by that study, including any execution-time
+source changes preserved in its snapshot. The table above records known study
+revisions; local report copies do not provide their missing checkpoints.
+
+Use a separate checkout for historical execution. For example, replace
+`RECORDED_REVISION` with the study's recorded commit before running:
+
+```bash
+git worktree add --detach ../dora-spectral-historical RECORDED_REVISION
+```
+
+The historical `workflows/study.py`, `workflows/experiment.py`,
+`workflows/config.py`, and `reporting/analysis.py` remain in the current tree while
+historical analysis is separated from execution. New work uses the Python
+experiments in the [run guide](RUN_STUDY.md). Historical reports, YAML recipes,
+and raw evidence were preserved during launcher removal. The Git-ignored local
+notification-credentials file, if present, is not part of the tracked cleanup.

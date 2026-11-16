@@ -17,9 +17,10 @@ the full result tree, including decisions and charts, to tracked `reports/`.
 `reporting/archive.py` explicitly packages results for analysis or resume.
 See [outputs](../../docs/OUTPUTS.md) for the artifact layout.
 
-`config.py`, `study.py`, `experiment.py`, and the YAML launchers serve the earlier
-workflow pending retirement. Historical analysis remains available through that
-study's `analyze` command. New experiments author settings directly in Python.
+`config.py`, `study.py`, `experiment.py`, and the YAML recipes remain for
+historical analysis. New experiments author settings directly in Python.
+The retired wrapper scripts and their instructions are available at the
+[recorded historical revision](../../docs/HISTORICAL_RESULTS.md#retired-launchers).
 
 Source fingerprints use package-relative paths and include every nested Python module.
 Existing frozen studies retain their original fingerprints and require their original code

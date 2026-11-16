@@ -7,8 +7,9 @@ This guide describes the implementation and execution workflow for comparing spe
 spectrum-matched random initialization under additive adaptation, detached DoRA, and attached DoRA.
 [TEST_PLAN.md](TEST_PLAN.md) defines the research hypotheses, tuning allocation, confirmation
 design, and statistical analysis. [SETUP.md](SETUP.md) covers installation and cluster setup.
-The [step-by-step study instructions](RUN_STUDY.md) explain validation, pilot, staged search,
-confirmation, locked testing, and CPU analysis commands.
+The [run guide](RUN_STUDY.md) documents the current Python entry points.
+For the retired launchers and their pilot/search instructions, see the
+[historical execution reference](HISTORICAL_RESULTS.md#retired-launchers).
 
 ## Conditions
 
@@ -78,11 +79,6 @@ The source is grouped by responsibility; see the [source layout](../src/dora_spe
   exact/detached AdamW counterfactuals.
 - [study.py](../src/dora_spectral/workflows/study.py) implements pilot, freeze, screening, promotion,
   selection, fresh-seed confirmation, automatic runtime tracking, and official-test orchestration.
-- [scripts/run_study.py](../scripts/run_study.py) adds an NLL/generation phase message,
-  completed-answer counts, and evidence-export messages to the terminal and each run's console log.
-  An optional Git-ignored Telegram configuration enables one completion/stop alert per stage invocation;
-  notification failures leave study results and exit status intact.
-  It observes saved files while delegating to the original launcher, preserving frozen study sources.
 - [analysis.py](../src/dora_spectral/reporting/analysis.py) validates paired test evidence and writes
   statistics, CSV tables, and scientific figures when explicitly requested through `analyze`.
 - [tests/reference.py](../tests/reference.py) contains the dense mathematical

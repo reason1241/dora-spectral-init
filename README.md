@@ -38,9 +38,9 @@ for all eight conditions at rank 16, then confirms them on six paired seeds:
 
 Historical measurements remain in [reports](reports); the
 [historical inventory](docs/HISTORICAL_RESULTS.md) records their availability.
-The YAML recipes, `scripts/run_pipeline.py`, and [study guide](docs/RUN_STUDY.md)
-remain for the earlier workflow while its orchestration is retired. They are not
-the entry points for the Python experiments.
+Use the [run guide](docs/RUN_STUDY.md) for current commands. The historical
+inventory records how to recover the retired launchers and their instructions
+from Git. YAML recipes and the study modules remain for historical analysis.
 
 ## 1. Problem Statement
 

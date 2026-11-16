@@ -137,7 +137,8 @@ report tree without your outputs. See [reports and archives](../docs/OUTPUTS.md)
 
 This experiment locks its settings before training. Its `run` command performs GPU
 validation but does not run the historical pilot/forecast stages or automatically
-run CPU tests. Those are operational changes from `scripts/run_pipeline.py`.
-Historical studies keep their original directories and launchers; use a fresh
-directory for this workflow. The study CLI's `analyze` command expects its own study
-manifests; use this experiment's `analyze` command for these outputs.
+run CPU tests. Run CPU checks separately before GPU execution; see the
+[run guide](../docs/RUN_STUDY.md). Historical studies keep their original
+directories and source identities; the [historical inventory](../docs/HISTORICAL_RESULTS.md#retired-launchers)
+documents their execution reference. Use this experiment's `analyze` command
+for its outputs and report copies.

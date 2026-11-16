@@ -62,8 +62,9 @@ Run the tests:
 
 The tests exercise initialization, gradients, PEFT parity, BF16 starting outputs,
 checkpoint resume, masking, and scoring using small CPU models.
-See [the experiment guide](EXPERIMENT.md) for pinned data preparation and GPU runs.
-Follow [RUN_STUDY.md](RUN_STUDY.md) for the complete command sequence and an explanation of each step.
+Use the [run guide](RUN_STUDY.md) to prepare, validate, and execute the Python
+experiments in an allocated GPU session. The [experiment guides](../experiments/README.md)
+describe pinned datasets, measurement schedules, and test eligibility.
 
 ## Optional initialization notebook
 

@@ -18,3 +18,4 @@ fi
 uv sync --locked --extra "$backend" --extra models --extra analysis
 echo 'Environment ready. Run CPU checks in an appropriate CPU allocation:'
 echo '.venv/bin/python -m pytest'
+echo 'See docs/RUN_STUDY.md for Python experiment commands and resume instructions.'

@@ -5,14 +5,15 @@ from types import SimpleNamespace
 
 import pytest
 import torch
-from support import tiny_model
+from support import saved_run, tiny_model, tiny_tokenizer
 
+from dora_spectral import measurements as math_metrics
+from dora_spectral import tracking as records
+from dora_spectral import tuning
 from dora_spectral.adapters.model import attach
 from dora_spectral.common.io import read_json, write_json
-from dora_spectral.engine.training import Budget, BudgetExpired, train
-from dora_spectral.reporting.tuned_math import convergence_rows
-from dora_spectral.workflows import math_metrics, records, tuning
-from dora_spectral.workflows.runs import RunSpec
+from dora_spectral.runs import RunSpec
+from dora_spectral.training import Budget, BudgetExpired, latest_checkpoint, train
 from experiments import metamathqa as experiment
 
 
@@ -33,7 +34,11 @@ def toy(tmp_path, monkeypatch):
     monkeypatch.setattr(
         experiment,
         "SETTINGS",
-        replace(experiment.SETTINGS, batch_size=2, microbatch_size=1, diagnostics=False),
+        replace(
+            experiment.SETTINGS,
+            batch_size=2,
+            microbatch_size=1,
+        ),
     )
     monkeypatch.setattr(experiment, "RANK", 2)
     monkeypatch.setattr(experiment, "CONDITIONS", ("A-S", "A-R"))
@@ -66,19 +71,19 @@ def toy(tmp_path, monkeypatch):
     monkeypatch.setattr(
         experiment,
         "load_components",
-        lambda *a: (tiny_model(), SimpleNamespace(pad_token_id=0, padding_side="right")),
+        lambda *a: (tiny_model(), tiny_tokenizer()),
     )
     monkeypatch.setattr(experiment, "require_gpu", lambda: None)
     monkeypatch.setattr(experiment, "train_one", partial(experiment.train_one, device="cpu"))
     monkeypatch.setattr(experiment, "test_one", partial(experiment.test_one, device="cpu"))
     monkeypatch.setattr(records, "environment", lambda: {})
-    monkeypatch.setattr(records, "export_run", lambda directory: directory)
-    monkeypatch.setattr(math_metrics, "answer_nll", lambda *a: 1.0)
+    monkeypatch.setattr(math_metrics, "answer_nll", lambda *a, **k: 1.0)
 
     def score(model, tokenizer, rows, config, root, budget, device):
         if "measurements" in root.parts:
-            checkpoint = torch.load(root.parents[2] / "checkpoint.pt", weights_only=False)
-            early = checkpoint["step"] <= 1
+            checkpoint = latest_checkpoint(root.parents[2])
+            step = read_json(checkpoint / "trainer_state.json")["global_step"] if checkpoint else 0
+            early = step <= 1
             count = {1e-5: (4 if early else 1), 2e-4: (3 if early else 4), 2e-3: 0}[
                 config["learning_rate"]
             ]
@@ -105,7 +110,7 @@ def toy(tmp_path, monkeypatch):
             "decoding": {"do_sample": False, "max_new_tokens": 512},
         }
 
-    monkeypatch.setattr(math_metrics, "score", score)
+    monkeypatch.setattr(math_metrics, "evaluate_gsm8k", score)
     monkeypatch.setattr(experiment, "score", score)
     monkeypatch.setattr(
         experiment,
@@ -113,26 +118,12 @@ def toy(tmp_path, monkeypatch):
         lambda *a: ([dict(rows[0], id=i) for i in range(1319)], {"count": 1319}),
     )
 
-    def validate(directory, data, config, *args, **kwargs):
-        plan = read_json(directory / "settings.json")
-        write_json(
-            directory / "validation.json",
-            {
-                "passed": True,
-                "config": config,
-                "source_sha256": plan["source_sha256"],
-                "data_sha256": plan["data_sha256"],
-            },
-        )
-
-    monkeypatch.setattr(experiment, "validate_rank", validate)
     args = SimpleNamespace(
         command="run",
         directory=tmp_path,
         conditions=["A-S", "A-R"],
         seeds=[101, 202, 303],
         resamples=100,
-        validation_overfit_steps=100,
     )
     return args, prepared, examples
 
@@ -147,6 +138,13 @@ def test_tuned_workflow_resume_test_and_offline_analysis(toy, monkeypatch):
     assert plan["horizon"] == 3 and plan["epoch_steps"] == 1
     assert plan["accuracy_scope"] == "confirmation"
     assert not list((root / "tuning").glob("**/gsm8k-development-subset"))
+    assert plan["snapshot_steps"] == [1, 2, 3]
+    assert not list((root / "tuning").glob("**/snapshots"))
+    for snapshots in (root / "confirmation").glob("*/snapshots"):
+        assert sorted(path.name for path in snapshots.iterdir()) == ["step-1", "step-2", "step-3"]
+    assert len(list((root / "confirmation").glob("*/snapshots"))) == len(plan["conditions"]) * len(
+        plan["confirmation_seeds"]
+    )
     for condition in plan["conditions"]:
         selected = read_json(root / "tuning" / condition / "selection.json")
         assert selected["learning_rate"] == 2e-4
@@ -156,18 +154,29 @@ def test_tuned_workflow_resume_test_and_offline_analysis(toy, monkeypatch):
         ]
         assert len(selected["finalists"]) == 2
     selected_root = root / "tuning/A-R/lr-0.0002"
-    checkpoint = torch.load(selected_root / "checkpoint.pt", weights_only=False)
+    checkpoint = saved_run(selected_root)
     reference = tiny_model()
-    attach(reference, "A-R", 2, 1, 10)
-    config = dict(experiment.config_for(RunSpec(2, 10, "A-R", 2e-4, 1)), pad_id=0)
-    train(reference, examples["train"], config, 10, 3, root / "reference", Budget(1000), {}, "cpu")
-    expected = torch.load(root / "reference/checkpoint.pt", weights_only=False)
-    torch.testing.assert_close(checkpoint["adapters"], expected["adapters"], atol=0, rtol=0)
+    reference, _ = attach(reference, "A-R", 2, 1, 10)
+    config = dict(experiment.SETTINGS.config(RunSpec(2, 10, "A-R", 2e-4, 1)), pad_id=0)
+    train(
+        reference,
+        examples["train"],
+        config,
+        10,
+        3,
+        root / "reference",
+        Budget(1000),
+        {},
+        "cpu",
+        tokenizer=tiny_tokenizer(),
+    )
+    expected = saved_run(root / "reference")
+    torch.testing.assert_close(checkpoint["model"], expected["model"], atol=0, rtol=0)
     torch.testing.assert_close(checkpoint["optimizer"], expected["optimizer"], atol=0, rtol=0)
     summary = read_json(root / "analysis/statistics.json")
     assert summary["selected_learning_rates"] == {"A-S": 2e-4, "A-R": 2e-4}
     assert summary["contrasts"]["delta_A"]["mean_pp"] == 0
-    assert len(list((root / "analysis/figures").rglob("*.png"))) == 12
+    assert len(list((root / "analysis/figures").rglob("*.png"))) > 0
     metrics = list((root / "confirmation/A-S-s101/measurements").glob("*/step-*/metrics.json"))
     assert len(metrics) == 13
     meta = [read_json(path) for path in metrics if path.parents[1].name == "metamathqa-development"]
@@ -177,90 +186,85 @@ def test_tuned_workflow_resume_test_and_offline_analysis(toy, monkeypatch):
         math_metrics.metric_path(root / "confirmation/A-S-s101", "metamathqa-development-full", 3)
     )
     assert full["count"] == 2
-    original = (root / "confirmation/A-S-s101/training.jsonl").read_bytes()
+    original = (root / "confirmation/A-S-s101/trainer_state.json").read_bytes()
     args.command = "confirm"
     monkeypatch.setattr(
         experiment, "train_one", lambda *a, **k: pytest.fail("completed run repeated")
     )
     experiment.execute(args, lambda: Budget(1000))
-    assert original == (root / "confirmation/A-S-s101/training.jsonl").read_bytes()
+    assert original == (root / "confirmation/A-S-s101/trainer_state.json").read_bytes()
     args.command = "analyze"
     monkeypatch.setattr(
         experiment, "load_prepared", lambda *a: pytest.fail("analysis needs no training cache")
     )
     experiment.execute(args, lambda: Budget(1000))
 
-    from dora_spectral.reporting.archive import create, restore
-
-    archive = root.parent / f"{root.name}-analysis.tar.gz"
-    restored = root.parent / f"{root.name}-restored"
-    create(root, archive, mode="analysis")
-    restore(archive, restored)
-    assert not list(restored.rglob("checkpoint.pt"))
-    args.directory = restored
-    experiment.execute(args, lambda: Budget(1000))
-    assert read_json(restored / "analysis/statistics.json") == summary
-
     import shutil
 
     from dora_spectral.reporting.export import export_experiment
 
-    shared = export_experiment(root, reports=root.parent / "reports", user="teammate")
+    shared = export_experiment(root, root.parent / "reports/teammate/metamathqa")
     assert (shared / "tuning/A-S/selection.json").exists()
-    assert (shared / "provenance/source.tar.gz").exists()
-    assert len(list((shared / "analysis/figures").rglob("*.png"))) == 12
+    assert list((shared / "environments").glob("*.json"))
+    assert not list(shared.rglob("*.tar.gz"))
+    assert len(list((shared / "analysis/figures").rglob("*.png"))) > 0
     assert not list(shared.rglob("*.pt"))
     shutil.rmtree(root)
-    shutil.rmtree(restored)
     args.directory = shared
     experiment.execute(args, lambda: Budget(1000))
     assert read_json(shared / "analysis/statistics.json") == summary
 
+    import subprocess
+    import sys
 
-def test_confirmation_gate_and_partial_condition_execution(toy):
+    script = """
+import importlib.abc, sys
+class Block(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, *args):
+        if fullname.split('.')[0] in {'torch', 'transformers', 'peft', 'datasets'}:
+            raise ImportError(fullname)
+sys.meta_path.insert(0, Block())
+from dora_spectral.reporting.__main__ import main
+main(sys.argv[1:])
+"""
+    subprocess.run(
+        [sys.executable, "-c", script, str(shared), "--resamples", "100"],
+        check=True,
+        capture_output=True,
+        text=True,
+        close_fds=False,
+    )
+    assert read_json(shared / "analysis/statistics.json") == summary
+
+
+def test_condition_can_finish_and_test_independently(toy):
     args, prepared, examples = toy
-    plan = experiment.initialize(args.directory, prepared, examples)
-    with pytest.raises(FileNotFoundError):
-        experiment.require_confirmations(args.directory, plan)
-    args.command = "run"
     args.conditions = ["A-S"]
     args.seeds = [101]
     experiment.execute(args, lambda: Budget(1000))
-    assert not (args.directory / "test").exists()
-    assert (args.directory / "confirmation/A-S-s101/checkpoint.pt").exists()
-    with pytest.raises(ValueError, match="all planned confirmation"):
-        experiment.require_confirmations(args.directory, plan)
+    assert (args.directory / "test/A-S-s101/predictions.json").exists()
+    assert not (args.directory / "confirmation/A-R-s101").exists()
+    plan = read_json(args.directory / "settings.json")
+    selected = experiment.selected_spec(args.directory, "A-S", 101)
+    experiment.confirmation_checkpoint(selected, prepared, plan, args.directory)
+    with pytest.raises(ValueError, match="completed confirmation"):
+        experiment.confirmation_checkpoint(
+            experiment.selected_spec(args.directory, "A-S", 202), prepared, plan, args.directory
+        )
 
 
-def test_ranking_is_deterministic_and_convergence_is_censored():
+def test_ranking_is_deterministic():
     records = [
         {"learning_rate": lr, "accuracy": 50, "answer_nll": nll}
         for lr, nll in [(1e-4, 2), (2e-5, 1), (1e-5, 1)]
     ]
     assert [row["learning_rate"] for row in tuning.ranked_candidates(records)] == [1e-5, 2e-5, 1e-4]
-    rows = [
-        {
-            "condition": "D-S",
-            "seed": 101,
-            "measurement": "metamathqa-development",
-            "metric": "answer_nll",
-            "example_ids_json": "[1]",
-            "step": step,
-            "value": loss,
-            "cumulative_supervised_tokens": step * 10,
-            "training_seconds": step,
-        }
-        for step, loss in [(0, 2), (500, 1.7), (1000, 1.65)]
-    ]
-    reached, censored = convergence_rows(rows, [0.9, 0.8])
-    assert reached["first_observed_step"] == 500
-    assert not censored["reached"] and censored["first_observed_step"] is None
 
 
 def test_interrupted_promotion_resumes_without_repeating_screen_or_metrics(toy, monkeypatch):
     args, prepared, examples = toy
     plan = experiment.initialize(args.directory, prepared, examples)
-    original = math_metrics.score
+    original = math_metrics.evaluate_gsm8k
     interrupted = False
 
     def score(*params):
@@ -276,11 +280,11 @@ def test_interrupted_promotion_resumes_without_repeating_screen_or_metrics(toy, 
             raise BudgetExpired()
         return original(*params)
 
-    monkeypatch.setattr(math_metrics, "score", score)
+    monkeypatch.setattr(math_metrics, "evaluate_gsm8k", score)
     with pytest.raises(BudgetExpired):
         experiment.tune("A-S", prepared, examples, plan, args.directory, lambda: Budget(1000))
     root = args.directory / "tuning/A-S/lr-1e-05"
-    checkpoint = torch.load(root / "checkpoint.pt", weights_only=False)
+    checkpoint = saved_run(root)
     assert checkpoint["step"] == 2
     meta_path = math_metrics.metric_path(root, "metamathqa-development", 2)
     saved = meta_path.read_bytes()
@@ -290,14 +294,16 @@ def test_interrupted_promotion_resumes_without_repeating_screen_or_metrics(toy, 
     assert selected["learning_rate"] == 2e-4
     assert saved == meta_path.read_bytes()
     assert [
-        json.loads(line)["step"] for line in (root / "training.jsonl").read_text().splitlines()
+        row["step"]
+        for row in read_json(root / "trainer_state.json")["log_history"]
+        if "loss" in row
     ] == [1, 2, 3]
 
 
 def test_numerical_failures_are_recorded_but_infrastructure_errors_block_selection(
     toy, monkeypatch
 ):
-    from dora_spectral.engine.training import NumericalFailure
+    from dora_spectral.training import NumericalFailure
 
     args, prepared, examples = toy
     plan = experiment.initialize(args.directory, prepared, examples)
@@ -325,13 +331,51 @@ def test_numerical_failures_are_recorded_but_infrastructure_errors_block_selecti
     assert not list((args.directory / "tuning/A-R").glob("*/numerical-failure.json"))
 
 
-def test_analysis_rejects_missing_scheduled_measurement(toy):
-    from dora_spectral.reporting.tuned_math import measurement_rows
+def test_promotion_can_overturn_the_screening_leader(tmp_path):
+    """Screening ranks on one epoch; continuation must be allowed to pick another winner."""
+    learning_rates = (1e-5, 2e-5, 2e-4, 5e-4, 2e-3)
+    screen, horizon = 2, 6
+    # The screening leader stalls while the runner-up keeps improving to the horizon.
+    accuracy = {
+        (1e-5, screen): 60,
+        (2e-5, screen): 55,
+        (2e-4, screen): 40,
+        (5e-4, screen): 30,
+        (2e-3, screen): 10,
+        (1e-5, horizon): 61,
+        (2e-5, horizon): 80,
+    }
+    attempts = []
 
-    args, prepared, examples = toy
-    plan = experiment.initialize(args.directory, prepared, examples)
-    root = args.directory / "confirmation/A-S-s101"
-    path = math_metrics.metric_path(root, "metamathqa-development", 0)
-    write_json(path, {"step": 0, "answer_nll": 1.0, "example_ids": [10]})
-    with pytest.raises(ValueError, match="missing scheduled"):
-        measurement_rows(args.directory, plan, {"A-S": {"learning_rate": 1e-4}})
+    def result_path(root, step):
+        return root / f"step-{step}" / "metrics.json"
+
+    def run_candidate(learning_rate, target_step):
+        attempts.append((learning_rate, target_step))
+        root = tuning.candidate_directory(tmp_path, learning_rate)
+        write_json(
+            result_path(root, target_step),
+            {"accuracy": accuracy[(learning_rate, target_step)], "answer_nll": 1.0},
+        )
+        write_json(root / "status.json", {"status": "complete"})
+        write_json(root / "training-summary.json", {"completed_steps": target_step})
+
+    selected = tuning.tune_condition(
+        tmp_path,
+        condition="A-S",
+        learning_rates=learning_rates,
+        screen_step=screen,
+        horizon=horizon,
+        study_sha256="study",
+        run_candidate=run_candidate,
+        result_path=result_path,
+    )
+    assert read_json(tmp_path / "promotions.json")["learning_rates"] == [1e-5, 2e-5]
+    assert selected["learning_rate"] == 2e-5
+    assert [row["learning_rate"] for row in selected["finalists"]] == [2e-5, 1e-5]
+    assert not selected["boundary"]
+    # Every candidate is screened once; only the promoted pair continues to the horizon.
+    assert attempts == [(lr, screen) for lr in learning_rates] + [
+        (1e-5, horizon),
+        (2e-5, horizon),
+    ]

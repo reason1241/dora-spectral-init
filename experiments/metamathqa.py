@@ -5,25 +5,27 @@ import math
 from dataclasses import asdict
 from pathlib import Path
 
-from dora_spectral.adapters.model import attach, load_adapter_state
+from dora_spectral.adapters.model import attach
 from dora_spectral.common.io import read_json, write_json
-from dora_spectral.common.provenance import execution_hashes, record_provenance
-from dora_spectral.engine.training import BudgetExpired, NumericalFailure
+from dora_spectral.data.datasets import GSM8K, METAMATHQA, load_prepared, prepare, prepare_test
+from dora_spectral.evaluation import evaluate_run
+from dora_spectral.execution import session
+from dora_spectral.measurements import evaluation_callback, metric_path
+from dora_spectral.measurements.gsm8k import score
+from dora_spectral.measurements.metamathqa import accuracy_steps, measurement_plan
 from dora_spectral.models import load_components, require_gpu
+from dora_spectral.notifications import stage_alerts
 from dora_spectral.reporting.results import finished
-from dora_spectral.tasks.datasets import GSM8K, METAMATHQA, load_prepared, prepare, prepare_test
-from dora_spectral.workflows.execution import require_validation, session, validate_rank
-from dora_spectral.workflows.gsm8k_evaluation import score
-from dora_spectral.workflows.math_metrics import accuracy_steps, evaluation_callback, metric_path
-from dora_spectral.workflows.records import run_metadata, runtime_versions
-from dora_spectral.workflows.runs import (
-    RunSettings,
-    RunSpec,
-    evaluate_run,
+from dora_spectral.runs import RunSettings, RunSpec
+from dora_spectral.tracking import record_environment, run_metadata
+from dora_spectral.training import (
+    BudgetExpired,
+    NumericalFailure,
+    latest_checkpoint,
     load_checkpoint,
-    train_run,
+    train,
 )
-from dora_spectral.workflows.tuning import (
+from dora_spectral.tuning import (
     candidate_directory,
     completed_run,
     digest,
@@ -48,18 +50,16 @@ ACCURACY_SUBSET_SIZE = 128
 CONVERGENCE_RATIOS = (0.9, 0.8)
 
 
-def config_for(spec):
-    return dict(SETTINGS.config(spec), counterfactuals=False)
-
-
 def initialize(directory, prepared, examples):
-    config = config_for(RunSpec(RANK, TUNING_SEED, "A-S", 1e-4, GAMMA))
+    config = SETTINGS.config(RunSpec(RANK, TUNING_SEED, "A-S", 1e-4, GAMMA))
     config.pop("learning_rate")
     config.pop("gamma")
     epoch = math.ceil(len(examples["train"]) / SETTINGS.batch_size)
     plan = freeze(
         directory / "settings.json",
         {
+            "schema_version": 4,
+            "experiment": "metamathqa",
             "config": config,
             "conditions": list(CONDITIONS),
             "confirmation_seeds": list(SEEDS),
@@ -71,10 +71,6 @@ def initialize(directory, prepared, examples):
             "horizon": epoch * SETTINGS.epochs,
             "data_sha256": prepared["examples_sha256"],
             "datasets": prepared["datasets"],
-            "source_sha256": execution_hashes(),
-            "versions": runtime_versions(),
-            "experiment_sha256": digest(Path(__file__)),
-            "lockfile_sha256": digest(Path("uv.lock")),
             "accuracy_steps": accuracy_steps(epoch, SETTINGS.epochs, ACCURACY_INTERVAL),
             "accuracy_subset_size": ACCURACY_SUBSET_SIZE,
             "accuracy_scope": "confirmation",
@@ -83,19 +79,34 @@ def initialize(directory, prepared, examples):
             "metric_subset_seed": METAMATHQA.seed,
             "convergence_ratios": list(CONVERGENCE_RATIOS),
             "practical_margin_pp": 2,
+            # Confirmation adapter weights kept for offline weight-movement analysis.
+            "snapshot_steps": [epoch * n for n in range(1, SETTINGS.epochs + 1)],
+            "test_count": 1319,
+            "measurement_plans": {
+                role: measurement_plan(
+                    epoch,
+                    SETTINGS.epochs,
+                    examples["training_development"],
+                    examples["development"],
+                    confirmation=role == "confirmation",
+                    interval=META_INTERVAL,
+                    subset_size=META_SUBSET_SIZE,
+                    subset_seed=METAMATHQA.seed,
+                    accuracy_interval=ACCURACY_INTERVAL,
+                    accuracy_subset_size=ACCURACY_SUBSET_SIZE,
+                )
+                for role in ("tuning", "confirmation")
+            },
         },
     )
 
-    record_provenance(directory, __file__)
+    record_environment(directory)
     return plan
 
 
-def metadata_for(spec, prepared, plan, directory, selection=None):
+def metadata_for(spec, prepared, directory, selection=None):
     metadata = dict(
-        run_metadata(
-            config_for(spec), spec.condition, spec.seed, prepared, sources=plan["source_sha256"]
-        ),
-        experiment_sha256=plan["experiment_sha256"],
+        run_metadata(SETTINGS.config(spec), spec.condition, spec.seed, prepared),
         settings_sha256=digest(directory / "settings.json"),
     )
     if selection is not None:
@@ -116,50 +127,42 @@ def train_one(
     selection=None,
     device="cuda",
 ):
-    config = config_for(spec)
-    metadata = metadata_for(spec, prepared, plan, directory, selection)
-    if (root / "training-summary.json").exists() and not (root / "checkpoint.pt").exists():
+    config = SETTINGS.config(spec)
+    metadata = metadata_for(spec, prepared, directory, selection)
+    measurements = plan["measurement_plans"]["confirmation" if selection else "tuning"]
+    metadata["measurement_plan"] = measurements
+    if (root / "training-summary.json").exists() and latest_checkpoint(root) is None:
         raise ValueError(f"training checkpoint missing: {root}")
     model, tokenizer = load_components(config, device)
     config["pad_id"] = tokenizer.pad_token_id
     cache = directory / "data/svd" / SETTINGS.model_revision / str(spec.rank)
-    write_json(
-        root / "initialization.json",
-        attach(model, spec.condition, spec.rank, spec.gamma, spec.seed, cache),
-    )
+    model, audit = attach(model, spec.condition, spec.rank, spec.gamma, spec.seed, cache)
+    write_json(root / "initialization.json", audit)
     steps, evaluate = evaluation_callback(
         model,
         tokenizer,
-        train_rows=examples["train"],
-        metamath_rows=examples["training_development"],
-        gsm_rows=examples["development"],
+        datasets={"metamathqa": examples["training_development"], "gsm8k": examples["development"]},
+        plan=measurements,
         config=config,
         directory=root,
         budget=budget,
-        interval=plan["metric_interval"],
-        gsm_accuracy_steps=plan["accuracy_steps"] if selection is not None else (),
-        accuracy_subset_size=plan["accuracy_subset_size"],
-        subset_size=plan["metric_subset_size"],
-        subset_seed=plan["metric_subset_seed"],
         device=device,
     )
-    result = train_run(
+    return train(
         model,
         examples["train"],
-        spec=spec,
-        settings=SETTINGS,
-        pad_id=tokenizer.pad_token_id,
-        directory=root,
-        budget=budget,
-        metadata=metadata,
-        evaluate=evaluate,
+        config,
+        spec.seed,
+        plan["horizon"] if stop_step is None else stop_step,
+        root,
+        budget,
+        metadata,
+        device,
         evaluation_steps=steps,
-        stop_step=stop_step,
-        device=device,
+        evaluate=evaluate,
+        tokenizer=tokenizer,
+        snapshot_steps=plan["snapshot_steps"] if selection else (),
     )
-    if not result.completed:
-        raise BudgetExpired(f"{spec.name}: interrupted at step {result.completed_steps}")
-    return result
 
 
 def tune(condition, prepared, examples, plan, directory, next_budget):
@@ -208,18 +211,21 @@ def selected_spec(directory, condition, seed):
     return RunSpec(RANK, seed, condition, selected["learning_rate"], GAMMA)
 
 
-def require_confirmations(directory, plan):
-    for condition in plan["conditions"]:
-        for seed in plan["confirmation_seeds"]:
-            spec = selected_spec(directory, condition, seed)
-            root = directory / "confirmation" / spec.name
-            if not completed_run(root, plan["horizon"]) or not (root / "checkpoint.pt").exists():
-                raise ValueError("all planned confirmation runs must finish before test access")
-            record = read_json(root / "run.json")
-            if record["selected_lr_sha256"] != digest(
-                directory / "tuning" / condition / "selection.json"
-            ) or record["settings_sha256"] != digest(directory / "settings.json"):
-                raise ValueError("confirmation does not match the frozen learning rate/study")
+def confirmation_checkpoint(spec, prepared, plan, directory):
+    """Require this run's completed checkpoint and locked LR before official test access."""
+    selection = directory / "tuning" / spec.condition / "selection.json"
+    selected = selected_spec(directory, spec.condition, spec.seed)
+    if selected != spec:
+        raise ValueError("confirmation specification differs from the locked learning rate")
+    root = directory / "confirmation" / spec.name
+    checkpoint = latest_checkpoint(root)
+    if not completed_run(root, plan["horizon"]) or checkpoint is None:
+        raise ValueError(f"completed confirmation checkpoint required: {root}")
+    metadata = metadata_for(spec, prepared, directory, selection)
+    metadata["measurement_plan"] = plan["measurement_plans"]["confirmation"]
+    if read_json(root / "run.json") != metadata:
+        raise ValueError("confirmation does not match the frozen learning rate/study")
+    return checkpoint, metadata
 
 
 def test_one(spec, prepared, plan, directory, budget, *, device="cuda"):
@@ -229,14 +235,13 @@ def test_one(spec, prepared, plan, directory, budget, *, device="cuda"):
         if spec.condition == "BASE"
         else directory / "tuning" / spec.condition / "selection.json"
     )
-    metadata = metadata_for(spec, prepared, plan, directory, selection)
-    model, tokenizer = load_components(config_for(spec), device)
+    checkpoint = None
+    metadata = metadata_for(spec, prepared, directory, selection)
     if spec.condition != "BASE":
-        checkpoint = directory / "confirmation" / spec.name / "checkpoint.pt"
-        state = load_checkpoint(
-            checkpoint, expected_metadata=metadata, expected_steps=plan["horizon"]
-        )
-        attach(
+        checkpoint, metadata = confirmation_checkpoint(spec, prepared, plan, directory)
+    model, tokenizer = load_components(SETTINGS.config(spec), device)
+    if spec.condition != "BASE":
+        model, _ = attach(
             model,
             spec.condition,
             spec.rank,
@@ -244,16 +249,17 @@ def test_one(spec, prepared, plan, directory, budget, *, device="cuda"):
             spec.seed,
             directory / "data/svd" / SETTINGS.model_revision / str(spec.rank),
         )
-        load_adapter_state(model, state)
-        metadata["checkpoint_sha256"] = digest(checkpoint)
-    rows, test_metadata = prepare_test(config_for(spec), directory / "data")
+        load_checkpoint(
+            checkpoint, model, expected_metadata=metadata, expected_steps=plan["horizon"]
+        )
+    rows, test_metadata = prepare_test(SETTINGS.config(spec), directory / "data")
     write_json(root / "test-prepared.json", test_metadata)
-    config = dict(config_for(spec), pad_id=tokenizer.pad_token_id)
+    config = dict(SETTINGS.config(spec), pad_id=tokenizer.pad_token_id)
 
     def evaluate(model, rows, output, budget):
         return score(model, tokenizer, rows, config, output, budget, device)
 
-    result = evaluate_run(
+    return evaluate_run(
         model,
         rows,
         evaluate=evaluate,
@@ -261,18 +267,16 @@ def test_one(spec, prepared, plan, directory, budget, *, device="cuda"):
         budget=budget,
         metadata=metadata,
     )
-    if not result.completed:
-        raise BudgetExpired(f"{spec.name}: test evaluation interrupted")
 
 
 def execute(args, next_budget):
-    from dora_spectral.reporting.tuned_math import analyze
+    from dora_spectral.reporting.report import analyze
 
     directory = args.directory
     if args.command == "analyze":
         return analyze(directory, read_json(directory / "settings.json"), args.resamples)
     data = directory / "data"
-    base_config = config_for(RunSpec(RANK, TUNING_SEED, "A-S", 1e-4, GAMMA))
+    base_config = SETTINGS.config(RunSpec(RANK, TUNING_SEED, "A-S", 1e-4, GAMMA))
     if args.command in ("prepare", "run"):
         prepare(base_config, data, METAMATHQA, GSM8K)
     prepared, examples = load_prepared(base_config, data, METAMATHQA, GSM8K)
@@ -280,17 +284,7 @@ def execute(args, next_budget):
     if args.command == "prepare":
         return
     require_gpu()
-    if args.command in ("validate", "run"):
-        validate_rank(
-            directory,
-            data,
-            plan["config"],
-            next_budget,
-            prepared_data=(prepared, examples),
-            overfit_steps=args.validation_overfit_steps,
-        )
     if args.command in ("tune", "confirm", "run"):
-        require_validation(directory, plan["config"], plan)
         for condition in args.conditions:
             if args.command in ("tune", "run"):
                 tune(condition, prepared, examples, plan, directory, next_budget)
@@ -310,12 +304,6 @@ def execute(args, next_budget):
                             selection=directory / "tuning" / condition / "selection.json",
                         )
     if args.command in ("test", "run"):
-        if args.command == "run" and (
-            set(args.conditions) != set(CONDITIONS) or set(args.seeds) != set(SEEDS)
-        ):
-            print("Requested training finished; run test after all planned confirmations complete.")
-            return
-        require_confirmations(directory, plan)
         for spec in [
             RunSpec(RANK, 0, "BASE", 1e-4, GAMMA),
             *(
@@ -327,28 +315,28 @@ def execute(args, next_budget):
             root = directory / "test" / ("BASE" if spec.condition == "BASE" else spec.name)
             if not finished(root):
                 test_one(spec, prepared, plan, directory, next_budget())
-    if args.command == "run":
+    if (
+        args.command == "run"
+        and set(args.conditions) == set(CONDITIONS)
+        and set(args.seeds) == set(SEEDS)
+    ):
         analyze(directory, plan, args.resamples)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "command", choices=("prepare", "validate", "tune", "confirm", "test", "analyze", "run")
-    )
+    parser.add_argument("command", choices=("prepare", "tune", "confirm", "test", "analyze", "run"))
     parser.add_argument("--conditions", nargs="+", choices=CONDITIONS, default=list(CONDITIONS))
     parser.add_argument("--seeds", nargs="+", type=int, choices=SEEDS, default=list(SEEDS))
     parser.add_argument("--directory", type=Path, default=Path("outputs/metamathqa"))
     parser.add_argument("--wall-hours", type=float, default=16)
     parser.add_argument("--resamples", type=int, default=10000)
-    parser.add_argument("--validation-overfit-steps", type=int, default=100)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if (
         not math.isfinite(args.wall_hours)
         or args.wall_hours <= 0
         or args.resamples < 100
-        or args.validation_overfit_steps < 1
         or len(set(args.conditions)) != len(args.conditions)
         or len(set(args.seeds)) != len(args.seeds)
     ):
@@ -376,12 +364,14 @@ def main(argv=None):
             )
         )
         return 0
-    with session(args.directory, args.wall_hours) as next_budget:
-        try:
-            execute(args, next_budget)
-        except BudgetExpired as error:
-            print(error)
-            return 1
+    with stage_alerts(f"metamathqa {args.command} ({args.directory.name})") as stage:
+        with session(args.directory, args.wall_hours) as next_budget:
+            try:
+                execute(args, next_budget)
+            except BudgetExpired as error:
+                print(error)
+                stage.outcome = "stopped at the allocation boundary"
+                return 1
     return 0
 
 

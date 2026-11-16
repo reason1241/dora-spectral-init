@@ -3,17 +3,15 @@ import random
 
 import pytest
 import torch
-from support import tiny_model
+from support import adapter_state, tiny_model
 
-from dora_spectral.adapters.model import adapter_state, attach
+from dora_spectral.adapters.model import attach
 from dora_spectral.common.streams import (
     STREAM_VERSION,
     data_order_stream,
     initialization_stream,
     reference_factor_seed,
 )
-from dora_spectral.engine.training import epoch_windows
-from dora_spectral.workflows.records import run_metadata
 
 
 @pytest.mark.parametrize(
@@ -52,8 +50,8 @@ def test_initialization_is_stable_when_projection_registration_order_changes(con
     right = copy.deepcopy(left)
     attention = right.model.layers[0].self_attn
     attention._modules = dict(reversed(list(attention._modules.items())))
-    left_audit = attach(left, condition, 2, 1, 101)
-    right_audit = attach(right, condition, 2, 1, 101)
+    left, left_audit = attach(left, condition, 2, 1, 101)
+    right, right_audit = attach(right, condition, 2, 1, 101)
     assert left_audit["stream_version"] == STREAM_VERSION
     assert {row["name"]: row for row in left_audit["layers"]} == {
         row["name"]: row for row in right_audit["layers"]
@@ -71,11 +69,11 @@ def test_controlled_arms_share_directions_across_rules_and_gamma():
     for condition in ("A-R", "D-R", "E-R"):
         for gamma in (0.1, 0.3, 1.0):
             model = copy.deepcopy(base)
-            audit = attach(model, condition, 2, gamma, 101)
+            model, audit = attach(model, condition, 2, gamma, 101)
             for row in audit["layers"]:
                 name = row["name"]
                 assert row["initialization_seed"] == initialization_stream(101, name)
-                module = model.get_submodule(name)
+                module = model.get_base_model().get_submodule(name)
                 for factor in ("lora_A", "lora_B"):
                     value = getattr(module, factor)["default"].weight.detach() / gamma**0.5
                     key = name, factor
@@ -88,8 +86,8 @@ def test_controlled_arms_share_directions_across_rules_and_gamma():
 def test_ordinary_references_share_a_and_zero_b(dtype):
     left = tiny_model().to(dtype)
     right = copy.deepcopy(left)
-    for model, condition in ((left, "L0"), (right, "D0")):
-        attach(model, condition, 2, 1, 101)
+    left, _ = attach(left, "L0", 2, 1, 101)
+    right, _ = attach(right, "D0", 2, 1, 101)
     for name, values in adapter_state(left).items():
         other = adapter_state(right)[name]
         torch.testing.assert_close(values["lora_A.default.weight"], other["lora_A.default.weight"])
@@ -97,44 +95,19 @@ def test_ordinary_references_share_a_and_zero_b(dtype):
         assert torch.count_nonzero(other["lora_B.default.weight"]) == 0
 
 
-def test_global_rng_consumption_does_not_change_initialization_or_data_order():
+def test_global_rng_consumption_does_not_change_initialization():
     left = tiny_model()
     right = copy.deepcopy(left)
-    expected_order = list(epoch_windows(list(range(64)), 101, 8, 3))
     torch.rand(37)
     random.seed(54)
     random.random()
     torch_state, python_state = torch.get_rng_state(), random.getstate()
-    attach(left, "A-R", 2, 1, 101)
+    left, _ = attach(left, "A-R", 2, 1, 101)
     assert torch.equal(torch_state, torch.get_rng_state())
     assert python_state == random.getstate()
     torch.rand(93)
     random.random()
-    attach(right, "A-R", 2, 1, 101)
+    right, _ = attach(right, "A-R", 2, 1, 101)
     for name, values in adapter_state(left).items():
         for key, value in values.items():
             torch.testing.assert_close(value, adapter_state(right)[name][key], atol=0, rtol=0)
-    assert expected_order == list(epoch_windows(list(range(64)), 101, 8, 3))
-
-
-def test_adjacent_seed_blocks_do_not_reuse_epoch_permutations():
-    rows = list(range(64))
-    first = list(epoch_windows(rows, 0, 64, 3))
-    second = list(epoch_windows(rows, 1, 64, 3))
-    assert len({tuple(order) for order in first + second}) == 6
-    generator = random.Random(data_order_stream(0))
-    expected = []
-    for _ in range(3):
-        order = rows.copy()
-        generator.shuffle(order)
-        expected.append(order)
-    assert first == expected
-
-
-def test_run_evidence_records_stream_version_and_shuffle_seed():
-    metadata = run_metadata({}, "A-R", 101, {"examples_sha256": "fixture"})
-    assert metadata["random_streams"] == {
-        "version": STREAM_VERSION,
-        "data_order_seed": data_order_stream(101),
-    }
-    assert "common/streams.py" in metadata["source_sha256"]

@@ -1,258 +1,220 @@
+"""Shared reports contain everything needed for offline analysis, without training state."""
+
 import json
-import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
-from dora_spectral.engine.training import Budget, BudgetExpired
-from dora_spectral.reporting.export import export_experiment, export_run, export_runs
-from dora_spectral.workflows import records
+from dora_spectral.common.io import read_json, write_json
+from dora_spectral.evaluation import evaluate_run
+from dora_spectral.reporting.export import export_experiment
+from dora_spectral.tracking import record_environment
+from dora_spectral.training import Budget, BudgetExpired
 
 
-def write_json(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value))
-
-
-@pytest.fixture
-def candidate(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dora_spectral.reporting.export.getpass.getuser", lambda: "mchoi345")
-
-    def create(name="A-S-s0"):
-        directory = tmp_path / "runs" / "h100-check" / name
-        write_json(
-            directory / "run.json",
-            {
-                "condition": name.split("-s")[0],
-                "seed": 0,
-                "config": {"rank": 16, "learning_rate": 1e-4, "gamma": 1},
-                "source_sha256": {"model.py": "original-source-hash"},
-            },
-        )
-        (directory / "training.jsonl").write_text('{"step": 100, "answer_nll": 0.5}\n')
-        (directory / "invocations.jsonl").write_text('{"status": "complete", "seconds": 12}\n')
-        write_json(directory / "pilot-step-100" / "metrics.json", {"count": 32, "accuracy": 50})
-        write_json(directory / "pilot-step-100" / "predictions.json", [{"id": 7, "correct": True}])
-        (directory / "checkpoint.pt").write_bytes(b"checkpoint stays on cluster")
-        (directory / "weights.safetensors").write_bytes(b"model weights")
-        return directory
-
-    return create
-
-
-def test_export_copies_evidence_verbatim_and_retains_raw_files(candidate, tmp_path):
-    source = candidate()
-    destination = export_run(source)
-    assert destination == tmp_path / "reports" / "mchoi345" / "h100-check" / source.name
+def test_export_refreshes_evidence_and_preserves_other_conditions(tmp_path):
+    source, shared = tmp_path / "outputs", tmp_path / "reports"
+    write_json(source / "settings.json", {"conditions": ["A-S", "A-R"]})
+    write_json(source / "environment.json", {"git_commit": "abc"})
+    write_json(source / "tuning/A-S/selection.json", {"learning_rate": 1e-4})
+    write_json(source / "confirmation/A-S-s101/run.json", {"condition": "A-S"})
+    write_json(source / "confirmation/A-S-s101/measurements/metrics.json", {"accuracy": 50})
+    write_json(source / "test/A-S-s101/predictions.json", [{"id": 0, "correct": True}])
+    write_json(source / "data/training.json", [{"input_ids": [1, 2]}])
+    (source / "confirmation/A-S-s101/checkpoint.pt").write_bytes(b"weights")
+    (source / "analysis").mkdir()
+    (source / "analysis/accuracy.png").write_bytes(b"figure")
+    export_experiment(source, shared)
+    assert not (shared / "data").exists()
+    assert not list(shared.rglob("*.pt"))
     for path in source.rglob("*"):
-        if path.is_file() and path.suffix in {".json", ".jsonl"}:
-            assert (destination / path.relative_to(source)).read_bytes() == path.read_bytes()
-    assert (source / "checkpoint.pt").exists()
-    assert not (destination / "checkpoint.pt").exists()
-    assert not (destination / "weights.safetensors").exists()
-    assert not (destination / "README.md").exists()
-    assert not (destination / "summary.json").exists()
-
-
-def test_interrupted_evidence_is_preserved_without_parsing_logs(candidate):
-    source = candidate()
-    write_json(source / "status.json", {"status": "interrupted", "target_steps": 609})
-    with (source / "training.jsonl").open("a") as handle:
-        handle.write('{"step":')
-    destination = export_run(source)
-    assert (destination / "training.jsonl").read_bytes() == (source / "training.jsonl").read_bytes()
-    assert json.loads((destination / "status.json").read_text())["status"] == "interrupted"
-
-
-def test_batch_export_can_be_updated_without_losing_other_runs(candidate):
-    first = candidate()
-    second = candidate("D-R-s0")
-    outputs = export_runs(first.parent)
-    assert len(outputs) == 2
-    write_json(first / "pilot-step-609" / "metrics.json", {"count": 500, "accuracy": 70})
-    destination = export_run(first)
-    assert (destination / "pilot-step-100" / "metrics.json").exists()
-    assert (destination / "pilot-step-609" / "metrics.json").exists()
-    assert (outputs[1] / "run.json").exists()
-    assert (second / "checkpoint.pt").exists()
-
-
-def test_export_refuses_to_mix_different_experiments(candidate):
-    source = candidate()
-    export_run(source)
-    metadata = json.loads((source / "run.json").read_text())
-    metadata["config"]["learning_rate"] = 0.01
-    write_json(source / "run.json", metadata)
+        if path.is_file() and "data" not in path.parts and path.suffix != ".pt":
+            if path.name != "environment.json":
+                assert (shared / path.relative_to(source)).read_bytes() == path.read_bytes()
+    write_json(shared / "confirmation/A-R-s101/run.json", {"condition": "A-R"})
+    write_json(source / "confirmation/A-S-s101/measurements/metrics.json", {"accuracy": 75})
+    export_experiment(source, shared)
+    assert (shared / "confirmation/A-R-s101/run.json").exists()
+    assert read_json(shared / "confirmation/A-S-s101/measurements/metrics.json")["accuracy"] == 75
+    write_json(source / "settings.json", {"conditions": ["D-S"]})
     with pytest.raises(ValueError, match="different experiment"):
-        export_run(source)
+        export_experiment(source, shared)
+    assert read_json(shared / "settings.json")["conditions"] == ["A-S", "A-R"]
 
 
-def test_copy_cli_works_without_model_dependencies(candidate):
-    source = candidate()
-    package_root = Path(__file__).resolve().parents[1] / "src"
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "dora_spectral.reporting.export",
-            "--runs",
-            str(source.parent),
-            "--user",
-            "mchoi345",
-        ],
-        env={**os.environ, "PYTHONPATH": str(package_root)},
+def test_export_cli_needs_no_training_libraries(tmp_path):
+    source, target = tmp_path / "source", tmp_path / "shared"
+    write_json(source / "settings.json", {"rank": 16})
+    script = """
+import importlib.abc, sys
+class Block(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, *args):
+        if fullname.split('.')[0] in {'torch', 'transformers', 'peft', 'numpy'}:
+            raise ImportError(fullname)
+sys.meta_path.insert(0, Block())
+from dora_spectral.reporting.export import main
+main(sys.argv[1:])
+"""
+    subprocess.run(
+        [sys.executable, "-c", script, str(source), str(target)],
+        check=True,
         capture_output=True,
         text=True,
-        check=False,
+        close_fds=False,
     )
-    assert result.returncode == 0, result.stderr
-    assert "Experiment evidence:" in result.stdout
-    assert (source.parents[2] / "reports" / "mchoi345" / "h100-check" / source.name).is_dir()
-
-
-def test_recorded_execution_user_and_explicit_override(candidate, tmp_path):
-    source = candidate()
-    write_json(source / "status.json", {"environment": {"user": "teammate"}})
-    assert export_run(source) == tmp_path / "reports" / "teammate" / "h100-check" / source.name
-    assert export_run(source, user="mchoi345") == (
-        tmp_path / "reports" / "mchoi345" / "h100-check" / source.name
-    )
-
-
-def test_execution_user_survives_missing_status_and_partial_invocation(candidate, tmp_path):
-    source = candidate()
-    (source / "invocations.jsonl").write_text('{"environment": {"user": "teammate"}}\n{"status":')
-    assert export_run(source) == tmp_path / "reports" / "teammate" / "h100-check" / source.name
-
-
-@pytest.mark.parametrize("user", ["", ".", "..", "../teammate", "team/name", "team\\name"])
-def test_user_is_a_single_directory_component(candidate, user):
-    with pytest.raises(ValueError, match="path component"):
-        export_run(candidate(), user=user)
-
-
-def test_external_run_names_do_not_collide(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    first = tmp_path / "cluster-a" / "candidate"
-    second = tmp_path / "cluster-b" / "candidate"
-    for directory in (first, second):
-        write_json(directory / "run.json", {"condition": "A-S"})
-    assert export_run(first) != export_run(second)
-
-
-def test_empty_source_and_nested_destination_are_rejected(candidate, tmp_path):
-    with pytest.raises(ValueError, match="no run.json"):
-        export_runs(tmp_path / "missing")
-    source = candidate()
-    with pytest.raises(ValueError, match="separate"):
-        export_run(source, reports=source)
+    assert read_json(target / "settings.json") == {"rank": 16}
 
 
 @pytest.mark.parametrize("outcome", ["complete", "interrupted", "failed"])
-def test_runner_exports_each_outcome(tmp_path, monkeypatch, outcome):
-    from dora_spectral.workflows.runs import evaluate_run
-
+def test_run_status_is_independent_of_reporting(tmp_path, monkeypatch, outcome):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        records, "environment", lambda: {"git_commit": "run-commit", "user": "mchoi345"}
-    )
+    monkeypatch.setattr("dora_spectral.tracking.environment", lambda: {"host": "test"})
 
     def evaluate(*args):
         if outcome == "interrupted":
             raise BudgetExpired()
         if outcome == "failed":
             raise RuntimeError("evaluation failed")
-        return {"count": 1, "accuracy": 0}
+        return {"accuracy": 50}
 
-    directory = tmp_path / "outputs/h100-check/A-S-s0"
-
-    def run():
-        return evaluate_run(
-            object(),
-            [{}],
-            evaluate=evaluate,
-            directory=directory,
-            budget=Budget(3600),
-            metadata={"condition": "A-S", "seed": 0},
-        )
-
+    directory = tmp_path / "outputs/test"
     if outcome == "failed":
         with pytest.raises(RuntimeError, match="evaluation failed"):
-            run()
+            evaluate_run(
+                object(),
+                [],
+                evaluate=evaluate,
+                directory=directory,
+                budget=Budget(1000),
+                metadata={},
+            )
     else:
-        assert run().completed == (outcome == "complete")
-    exported = tmp_path / "reports/mchoi345/h100-check/A-S-s0"
-    status = json.loads((directory / "status.json").read_text())
+        if outcome == "interrupted":
+            with pytest.raises(BudgetExpired):
+                evaluate_run(
+                    object(),
+                    [],
+                    evaluate=evaluate,
+                    directory=directory,
+                    budget=Budget(1000),
+                    metadata={},
+                )
+        else:
+            assert evaluate_run(
+                object(),
+                [],
+                evaluate=evaluate,
+                directory=directory,
+                budget=Budget(1000),
+                metadata={},
+            ) == {"accuracy": 50}
+    status = read_json(directory / "status.json")
     assert status["status"] == outcome
-    assert status["environment"]["git_commit"] == "run-commit"
-    assert status["environment"]["user"] == "mchoi345"
-    if outcome == "failed":
-        assert status["error"]["message"] == "evaluation failed"
-    assert json.loads((directory / "invocations.jsonl").read_text()) == status
-    assert (exported / "status.json").read_bytes() == (directory / "status.json").read_bytes()
-    assert (exported / "invocations.jsonl").read_bytes() == (
-        directory / "invocations.jsonl"
-    ).read_bytes()
+    invocation = json.loads((directory / "invocations.jsonl").read_text())
+    assert invocation["status"] == status["status"]
+    assert not (tmp_path / "reports").exists()
 
 
-@pytest.mark.parametrize("outcome", ["complete", "interrupted", "failed"])
-def test_session_exports_entire_experiment_on_exit(tmp_path, monkeypatch, outcome):
-    from dora_spectral.workflows.execution import session
+def test_environment_is_recorded_once(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "dora_spectral.tracking.environment", lambda: calls.append(1) or {"git_commit": "abc"}
+    )
+    record_environment(tmp_path)
+    record_environment(tmp_path)
+    assert calls == [1]
+    assert read_json(tmp_path / "environment.json") == {"git_commit": "abc"}
 
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("dora_spectral.reporting.export.getpass.getuser", lambda: "teammate")
-    source = tmp_path / "outputs/math"
 
-    def execute():
-        with session(source, 1):
-            write_json(source / "settings.json", {"conditions": ["A-S", "A-R"]})
-            write_json(source / "tuning/A-S/selection.json", {"learning_rate": 0.001})
-            write_json(source / "confirmation/A-S-s101/run.json", {"condition": "A-S"})
-            write_json(source / "confirmation/A-S-s101/status.json", {"status": outcome})
-            write_json(source / "confirmation/A-S-s101/measurements/metrics.json", {"loss": 1})
-            write_json(source / "test/A-S-s101/predictions.json", [{"id": 0, "correct": True}])
-            write_json(source / "data/prepared.json", {"dataset_revision": "pinned"})
-            write_json(source / "data/training.json", [{"input_ids": [1, 2]}])
-            (source / "confirmation/A-S-s101/checkpoint.pt").write_bytes(b"weights")
-            (source / "analysis").mkdir()
-            (source / "analysis/seed-results.csv").write_text("condition,accuracy\nA-S,100\n")
-            (source / "analysis/figure.png").write_bytes(b"figure")
-            (source / "provenance").mkdir()
-            (source / "provenance/source.tar.gz").write_bytes(b"snapshot")
-            if outcome != "complete":
-                raise RuntimeError(outcome)
+def test_export_omits_trainer_checkpoints_including_their_json_files(tmp_path):
+    source, shared = tmp_path / "outputs", tmp_path / "reports"
+    write_json(source / "settings.json", {"experiment": "metamathqa"})
+    write_json(
+        source / "confirmation/A-S-s101/checkpoint-500/trainer_state.json", {"global_step": 500}
+    )
+    write_json(source / "confirmation/A-S-s101/checkpoint-500/config.json", {"model_type": "qwen2"})
+    write_json(source / "confirmation/A-S-s101/status.json", {"status": "complete"})
+    write_json(source / "confirmation/A-S-s101/snapshots/step-1/adapter_config.json", {"r": 16})
+    export_experiment(source, shared)
+    assert not list(shared.rglob("checkpoint-*"))
+    assert not list(shared.rglob("snapshots"))
+    assert read_json(shared / "confirmation/A-S-s101/status.json")["status"] == "complete"
 
-    if outcome == "complete":
-        execute()
-    else:
-        with pytest.raises(RuntimeError, match=outcome):
-            execute()
-    shared = tmp_path / "reports/teammate/math"
-    expected = [
-        "settings.json",
-        "tuning/A-S/selection.json",
-        "confirmation/A-S-s101/run.json",
-        "confirmation/A-S-s101/status.json",
-        "confirmation/A-S-s101/measurements/metrics.json",
-        "test/A-S-s101/predictions.json",
-        "data/prepared.json",
-        "analysis/seed-results.csv",
-        "analysis/figure.png",
-        "provenance/source.tar.gz",
+
+@pytest.mark.parametrize("order", [("alice", "bob"), ("bob", "alice")])
+def test_export_merge_preserves_producer_context_in_both_orders(tmp_path, order):
+    destination = tmp_path / "shared"
+    for name in order:
+        root = tmp_path / name
+        write_json(root / "settings.json", {"rank": 16})
+        write_json(root / "environment.json", {"host": name})
+        run = root / "test" / name
+        write_json(run / "run.json", {"condition": name})
+        write_json(run / "status.json", {"status": "complete"})
+        write_json(run / "environment.json", {"host": name})
+        write_json(run / "predictions.json", [{"correct": True}])
+        export_experiment(root, destination)
+    assert {read_json(path)["host"] for path in (destination / "environments").glob("*.json")} == {
+        "alice",
+        "bob",
+    }
+    assert all((destination / "test" / name / "predictions.json").exists() for name in order)
+    assert all(
+        len(list((destination / "test" / name / "environments").glob("*.json"))) == 1
+        for name in order
+    )
+
+
+def test_conflicting_completed_result_is_rejected_before_copy(tmp_path):
+    source, target = tmp_path / "source", tmp_path / "target"
+    run = source / "test/A-S-s1"
+    write_json(source / "settings.json", {"rank": 16})
+    write_json(run / "run.json", {"condition": "A-S"})
+    write_json(run / "status.json", {"status": "complete"})
+    write_json(run / "predictions.json", [{"correct": True}])
+    (run / "invocations.jsonl").write_text(
+        json.dumps({"status": "complete", "environment": {"host": "alice"}}) + "\n"
+    )
+    export_experiment(source, target)
+    write_json(run / "predictions.json", [{"correct": False}])
+    write_json(source / "new.json", {"must_not": "copy"})
+    with pytest.raises(ValueError, match="conflicting completed"):
+        export_experiment(source, target)
+    assert not (target / "new.json").exists()
+    assert read_json(target / "test/A-S-s1/predictions.json") == [{"correct": True}]
+    write_json(run / "status.json", {"status": "interrupted"})
+    (run / "invocations.jsonl").write_text(
+        json.dumps({"status": "interrupted", "environment": {"host": "bob"}}) + "\n"
+    )
+    export_experiment(source, target)
+    assert read_json(target / "test/A-S-s1/status.json")["status"] == "complete"
+
+    contexts = [
+        json.loads(line)["environment"]["host"]
+        for line in (target / "test/A-S-s1/invocations.jsonl").read_text().splitlines()
     ]
-    for relative in expected:
-        assert (shared / relative).read_bytes() == (source / relative).read_bytes()
-    assert not (shared / "data/training.json").exists()
-    assert not list(shared.rglob("*.pt"))
-    assert not (shared / "experiment.lock").exists()
-    # Other teammates' reports and earlier conditions remain untouched on refresh.
-    write_json(shared / "confirmation/A-R-s101/run.json", {"condition": "A-R"})
-    export_experiment(source, user="teammate")
-    assert (shared / "confirmation/A-R-s101/run.json").exists()
-    assert export_experiment(shared) == shared
-    write_json(source / "settings.json", {"conditions": ["changed"]})
+    assert set(contexts) == {"alice", "bob"}
+
+
+@pytest.mark.parametrize("name", ["selection.json", "promotions.json"])
+def test_export_rejects_changed_scientific_decisions(tmp_path, name):
+    source, target = tmp_path / "source", tmp_path / "target"
+    write_json(source / "settings.json", {"rank": 16})
+    path = source / "tuning/A-S" / name
+    write_json(path, {"learning_rates": [0.001]})
+    export_experiment(source, target)
+    write_json(path, {"learning_rates": [0.01]})
     with pytest.raises(ValueError, match="different experiment"):
-        export_experiment(source, user="teammate")
+        export_experiment(source, target)
+
+
+def test_export_keeps_data_policy_without_tokenized_examples(tmp_path):
+    source, target = tmp_path / "source", tmp_path / "target"
+    write_json(source / "data/prepared.json", {"dataset": "MetaMathQA", "count": 100000})
+    write_json(source / "data/test-prepared.json", {"dataset": "GSM8K", "count": 1319})
+    write_json(source / "data/train/dataset_info.json", {"features": ["input_ids"]})
+    export_experiment(source, target)
+    assert read_json(target / "data/prepared.json")["count"] == 100000
+    assert read_json(target / "data/test-prepared.json")["count"] == 1319
+    assert not (target / "data/train").exists()

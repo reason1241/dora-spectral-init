@@ -1,88 +1,70 @@
 import hashlib
-import json
 import subprocess
 import sys
-from fractions import Fraction
 
 import numpy as np
 import pytest
 
+from dora_spectral.common.io import read_json, write_json
+from dora_spectral.data.gsm8k_answers import parse_answer
 from dora_spectral.reporting.results import load_test_results
 
 
-@pytest.fixture
-def results(tmp_path):
-    def save(path, value):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(value))
-
-    selected = {"winners": {name: {"learning_rate": 0.01, "gamma": 1} for name in ("A-S", "A-R")}}
-    save(tmp_path / "selection.json", selected)
-    selection_hash = hashlib.sha256((tmp_path / "selection.json").read_bytes()).hexdigest()
-    manifest = {
-        "confirmation_seeds": [1, 2, 3],
-        "source_sha256": "source",
-        "data_sha256": "data",
-        "config": {"rank": 2},
-    }
-    predictions = [
+def predictions(ids=range(4)):
+    return [
         {
             "id": i,
             "question_sha256": f"q{i}",
             "reference_answer": "2",
-            "text": "2",
+            "text": "#### 2",
             "truncated": False,
             "correct": True,
         }
-        for i in range(2)
+        for i in ids
     ]
-    save(tmp_path / "test/BASE/predictions.json", predictions)
-    for seed in manifest["confirmation_seeds"]:
-        for condition in selected["winners"]:
-            root = tmp_path / f"test/{condition}-s{seed}"
-            save(root / "predictions.json", predictions)
-            save(
-                root / "run.json",
-                {
-                    "source_sha256": "source",
-                    "data_sha256": "data",
-                    "selection_sha256": selection_hash,
-                    "condition": condition,
-                    "seed": seed,
-                    "config": selected["winners"][condition],
-                },
-            )
-            save(
-                root / "metrics.json",
-                {"count": 2, "accuracy": 100, "answer_nll": 0.5, "seconds": 1},
-            )
-            save(
-                tmp_path / f"confirmation/{condition}-s{seed}/training-summary.json",
-                {"seconds": 5, "peak_reserved_bytes": 2**30},
-            )
 
-    def load():
-        return load_test_results(
-            tmp_path,
-            manifest,
-            selected,
-            ["A-R", "A-S"],
-            parse_answer=Fraction,
-            expected_ids=range(2),
+
+@pytest.fixture
+def results(tmp_path):
+    manifest = {
+        "conditions": ["A-R", "A-S"],
+        "confirmation_seeds": [1, 2, 3],
+        "data_sha256": "data",
+        "config": {"rank": 2},
+        "test_count": 4,
+    }
+    write_json(tmp_path / "settings.json", manifest)
+    identity = hashlib.sha256((tmp_path / "settings.json").read_bytes()).hexdigest()
+    selected = {name: {"learning_rate": 0.01, "gamma": 1} for name in manifest["conditions"]}
+    for condition, seed in [("BASE", 0)] + [
+        (c, s) for s in (1, 2, 3) for c in manifest["conditions"]
+    ]:
+        name = "BASE" if condition == "BASE" else f"{condition}-s{seed}"
+        root = tmp_path / "test" / name
+        write_json(root / "status.json", {"status": "complete"})
+        write_json(
+            root / "run.json",
+            {
+                "condition": condition,
+                "seed": seed,
+                "settings_sha256": identity,
+                "data_sha256": "data",
+                "config": {"rank": 2, "learning_rate": 0.01, "gamma": 1},
+            },
         )
+        write_json(root / "predictions.json", predictions())
+        write_json(root / "metrics.json", {"count": 4, "accuracy": 100, "answer_nll": 0.5})
+    return tmp_path, manifest, selected
 
-    return tmp_path, load
 
-
-def test_read_paired_results_without_study_execution(results):
-    _, load = results
-    outcomes, table, selected = load()
-    np.testing.assert_array_equal(outcomes, np.ones((3, 2, 2)))
-    assert [(row["seed"], row["condition"]) for row in table] == [
-        (seed, condition) for seed in (1, 2, 3) for condition in ("A-R", "A-S")
+def test_read_paired_results_without_training_cache(results):
+    root, manifest, selected = results
+    outcomes, table, base = load_test_results(root, manifest, selected, parse_answer=parse_answer)
+    np.testing.assert_array_equal(outcomes, np.ones((3, 2, 4)))
+    assert list(zip(table.seed, table.condition, strict=True)) == [
+        (s, c) for s in (1, 2, 3) for c in ("A-R", "A-S")
     ]
-    assert all(row["peak_reserved_GiB"] == 1 for row in table)
-    assert set(selected["winners"]) == {"A-S", "A-R"}
+    assert base["accuracy"] == 100
 
 
 @pytest.mark.parametrize(
@@ -96,83 +78,57 @@ def test_read_paired_results_without_study_execution(results):
     ],
 )
 def test_reject_unpaired_or_incorrect_predictions(results, change, match):
-    root, load = results
+    root, manifest, selected = results
     path = root / "test/A-S-s1/predictions.json"
-    rows = json.loads(path.read_text())
+    rows = read_json(path)
     rows[0].update(change)
-    path.write_text(json.dumps(rows))
+    write_json(path, rows)
     with pytest.raises(ValueError, match=match):
-        load()
+        load_test_results(root, manifest, selected, parse_answer=parse_answer)
 
 
-def test_analysis_components_import_without_execution_dependencies():
-    pytest.importorskip("scipy")
+@pytest.mark.parametrize(
+    "file,change,match",
+    [
+        ("status.json", {"status": "interrupted"}, "must finish"),
+        ("metrics.json", {"accuracy": 50}, "metrics disagree"),
+        ("run.json", {"settings_sha256": "wrong"}, "identity differs"),
+    ],
+)
+def test_reject_incomplete_or_misidentified_results(results, file, change, match):
+    root, manifest, selected = results
+    path = root / "test/A-S-s1" / file
+    record = read_json(path)
+    record.update(change)
+    write_json(path, record)
+    with pytest.raises(ValueError, match=match):
+        load_test_results(root, manifest, selected, parse_answer=parse_answer)
+
+
+def test_analysis_imports_without_training_libraries():
     script = """
-import importlib.abc
-import sys
-
-class BlockExecutionImports(importlib.abc.MetaPathFinder):
-    def find_spec(self, fullname, path=None, target=None):
-        blocked = ("torch", "transformers", "peft", "dora_spectral.engine",
-                   "dora_spectral.workflows", "dora_spectral.tasks")
-        if any(fullname == name or fullname.startswith(name + ".") for name in blocked):
-            raise ImportError("unexpected execution dependency: " + fullname)
-
-sys.meta_path.insert(0, BlockExecutionImports())
-from dora_spectral.reporting.results import load_test_results
-from dora_spectral.reporting.curves import learning_curve_rows
-from dora_spectral.common.schedules import tracking_settings
-assert tracking_settings({}, 6, 2, 10)["loss"] == {"steps": [], "examples": 10}
-from dora_spectral.reporting.fixed_setting_report import analyze_fixed
+import importlib.abc, sys
+class Block(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, *args):
+        if fullname.split('.')[0] in {'torch','transformers','peft','datasets'}:
+            raise ImportError(fullname)
+sys.meta_path.insert(0,Block())
+from dora_spectral.reporting.report import analyze
 from dora_spectral.reporting.statistics import summarize_contrasts
 import numpy as np
-assert summarize_contrasts(np.zeros((3, 4, 2)),
-                          conditions=["A-S", "A-R", "D-S", "D-R"],
-                          resamples=100)["J"]["mean_pp"] == 0
+result=summarize_contrasts(np.zeros((3,4,2)),
+    conditions=['A-S','A-R','D-S','D-R'],resamples=100)
+assert result['J']['mean_pp']==0
 """
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)
 
 
-def test_fixed_results_bind_to_explicit_settings_path(results):
-    root, _ = results
-    settings_path = root / "settings.json"
-    settings_path.write_text('{"recipe": "fixed"}')
-    identity = hashlib.sha256(settings_path.read_bytes()).hexdigest()
-    selected = json.loads((root / "selection.json").read_text())
-    (root / "selection.json").unlink()
-    for path in root.glob("test/*/run.json"):
-        record = json.loads(path.read_text())
-        record.pop("selection_sha256")
-        record["settings_sha256"] = identity
-        path.write_text(json.dumps(record))
-    outcomes, table, _ = load_test_results(
-        root,
-        {
-            "confirmation_seeds": [1, 2, 3],
-            "source_sha256": "source",
-            "data_sha256": "data",
-            "config": {"rank": 2},
-        },
-        selected,
-        ["A-S", "A-R"],
-        parse_answer=Fraction,
-        expected_ids=range(2),
-        identity_path=settings_path,
-    )
-    assert outcomes.shape == (3, 2, 2) and len(table) == 6
-    settings_path.write_text('{"recipe": "changed"}')
-    with pytest.raises(ValueError, match="provenance mismatch"):
-        load_test_results(
-            root,
-            {
-                "confirmation_seeds": [1],
-                "source_sha256": "source",
-                "data_sha256": "data",
-                "config": {"rank": 2},
-            },
-            selected,
-            ["A-S"],
-            parse_answer=Fraction,
-            expected_ids=range(2),
-            identity_path=settings_path,
-        )
+@pytest.mark.parametrize("key,value", [("rank", 8), ("learning_rate", 0.5), ("gamma", 2)])
+def test_test_configuration_matches_declared_condition(results, key, value):
+    root, manifest, selected = results
+    path = root / "test/A-S-s1/run.json"
+    metadata = read_json(path)
+    metadata["config"][key] = value
+    write_json(path, metadata)
+    with pytest.raises(ValueError, match="configuration differs"):
+        load_test_results(root, manifest, selected, parse_answer=parse_answer)

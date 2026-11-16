@@ -1,117 +1,77 @@
-# Run experiments
+# Run the experiments
 
-Run commands from the repository root after following [setup](SETUP.md).
-Choose one experiment and keep its output directory, code, dependencies, and
-scientific settings fixed throughout execution. Settings live in each Python
-experiment and are saved when the experiment is initialized.
-
-## Check before running
-
-Run CPU checks in an appropriate CPU allocation:
+Install dependencies using [setup](SETUP.md), then run commands from the repository root.
+Scientific settings are explicit Python constants in the two recipes. See the
+[current tuned study protocol](../experiments/METAMATHQA.md) and
+[fixed rank recipe](../experiments/README.md).
 
 ```bash
-.venv/bin/python -m pytest
-```
+# Prepare/tokenize on CPU.
+.venv/bin/python -m experiments.metamathqa prepare --directory outputs/metamathqa-v4
 
-Full `run` commands perform numerical validation before training; individual
-training stages require matching saved validation. Use an allocated GPU session
-and set `--wall-hours` below the allocation's remaining time
-so training can checkpoint and export evidence before it ends. The default is
-16 hours; use a shorter budget when necessary. This budget is per invocation,
-not the entire study's lifetime.
+# Inspect the eight-arm plan without loading models or writing outputs.
+.venv/bin/python -m experiments.metamathqa run --dry-run
 
-## Fixed-setting GSM8K rank comparison
+# Within a single-GPU allocation, tune, confirm and test one assigned condition.
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m experiments.metamathqa run \
+  --conditions E-S --directory outputs/metamathqa-v4 --wall-hours 16
 
-Preview the planned runs without creating outputs or downloading models/data:
+# Or invoke phases separately.
+.venv/bin/python -m experiments.metamathqa tune --conditions E-S --directory outputs/metamathqa-v4
+.venv/bin/python -m experiments.metamathqa confirm --conditions E-S --seeds 101 --directory outputs/metamathqa-v4
+.venv/bin/python -m experiments.metamathqa test --conditions E-S --seeds 101 --directory outputs/metamathqa-v4
 
-```bash
-.venv/bin/python -m experiments.rank_sensitivity run --ranks 4 8 16 32 --dry-run
-```
-
-Execute preparation, validation, training, official testing, and analysis:
-
-```bash
+# Separate fixed-setting experiment.
 .venv/bin/python -m experiments.rank_sensitivity run --ranks 4 8 16 32 \
-  --directory outputs/rank-sensitivity --wall-hours 16
+  --directory outputs/ranks-v4 --wall-hours 16
 ```
 
-Ranks run sequentially and share the invocation's time budget. A teammate assigned
-one rank can use `--ranks 8` with its own output directory. Training compares
-A-S/A-R/D-S/D-R on the paired seeds 101/202/303, LR `1e-4`, and gamma `1`.
-All paired training runs at a rank must finish before official testing at that rank.
+Use a new output root for schema 4. Repeat a command to resume interrupted work.
+`--wall-hours` is the total allocation for that invocation; an orderly stop saves a
+completed update. SIGINT/SIGTERM request a safe stop. A second process cannot write the
+same root simultaneously; teammates use separate roots.
 
-Individual commands are `prepare`, `validate`, `train`, `test`, and `analyze`.
-Pass the same `--directory` and rank list to each. Condition/seed filters are useful
-for partial `train` work; use the complete plan for the full `run` sequence.
-See [the rank experiment](../experiments/README.md) for settings and measurements.
-
-## Tuned MetaMathQA → GSM8K experiment
-
-Preview one condition's plan:
+Official tests need only the requested run's completed checkpoint and locked LR, rather
+than all other conditions. The full `run` command analyzes only when all conditions/seeds
+are requested. Explicit analysis always requires the complete planned paired collection.
 
 ```bash
-.venv/bin/python -m experiments.metamathqa tune --conditions D-S --dry-run
+.venv/bin/python -m dora_spectral.reporting outputs/metamathqa-v4
+.venv/bin/python -m dora_spectral.reporting.export \
+  outputs/metamathqa-v4 reports/team/metamathqa-v4
 ```
 
-Run preparation, validation, per-condition LR tuning, fresh-seed confirmation,
-official testing, and analysis:
+See [outputs](OUTPUTS.md) for collection without weights, and [tests](TEST_PLAN.md) for
+the opt-in GPU pilot required before budgeting the full study. Historical run/report
+regeneration uses the revisions listed in [the historical inventory](HISTORICAL_RESULTS.md).
+
+## Progress output
+
+Trainer prints one line per optimizer step. Generation also reports progress, because a
+500- or 1,319-question pass is otherwise silent for a long time:
+
+```text
+[generate A-S-s101 gsm8k-development/step-3125] generating 128 answers, up to 512 new tokens
+[generate A-S-s101 gsm8k-development/step-3125] 64/128 (50%) · 0.4/s · elapsed 2m22s · eta 2m20s
+```
+
+Lines appear at most every 30 seconds, plus one at completion. Set
+`DORA_PROGRESS_SECONDS` to lengthen the interval for long batch jobs, or to `0` to
+report every evaluation batch.
+
+## Optional stage alerts
+
+One alert per stage invocation reports completion, an allocation stop, or a failure.
+Alerts are off unless credentials exist, and are never required: delivery failures are
+reported on stderr and change no experiment outcome, exit status or report.
 
 ```bash
-.venv/bin/python -m experiments.metamathqa run \
-  --directory outputs/metamathqa --wall-hours 16
+export TELEGRAM_BOT_TOKEN=... TELEGRAM_CHAT_ID=...   # or the Git-ignored file below
+cp configs/telegram.example.json configs/telegram.local.json
+chmod 600 configs/telegram.local.json
+.venv/bin/python -m dora_spectral.notifications          # delivery test
 ```
 
-The individual commands are `prepare`, `validate`, `tune`, `confirm`, `test`, and
-`analyze`. For example, prepare data, validate, then tune an assigned condition:
-
-```bash
-.venv/bin/python -m experiments.metamathqa prepare --directory outputs/metamathqa
-.venv/bin/python -m experiments.metamathqa validate \
-  --directory outputs/metamathqa --wall-hours 4
-.venv/bin/python -m experiments.metamathqa tune --conditions D-S \
-  --directory outputs/metamathqa --wall-hours 16
-.venv/bin/python -m experiments.metamathqa confirm --conditions D-S \
-  --directory outputs/metamathqa --wall-hours 16
-```
-
-Filters select work from the saved full plan. Filtered `run` commands leave final
-testing pending. Official testing requires all 48 confirmations and their frozen
-LR selections; analysis requires all planned test results plus the base reference.
-See [the MetaMathQA guide](../experiments/METAMATHQA.md) for tuning rules,
-confirmation seeds, and measurement schedules.
-
-## Resume, analyze, and share
-
-Repeat the same execution command in a later allocation to resume. Completed runs
-are skipped and interrupted training restores checkpoints and pending measurements.
-One process owns each output directory at a time. Use separate roots for teammates
-running concurrently; sharing a root serializes work through its experiment lock.
-
-New runs keep complete artifacts in ignored `outputs/`. Run evidence exports after
-each attempt, and experiment commands refresh the complete report tree on exit,
-including settings, selections, predictions, measurements, tables, and figures.
-Commit and push `reports/<user>/...` to share results. A hard kill may prevent export;
-use the explicit export command documented in [outputs](OUTPUTS.md) to refresh it.
-
-Regenerate analysis directly from a complete report copy on CPU:
-
-```bash
-.venv/bin/python -m experiments.rank_sensitivity analyze \
-  --directory reports/USERNAME/rank-sensitivity --ranks 4 8 16 32
-.venv/bin/python -m experiments.metamathqa analyze \
-  --directory reports/USERNAME/metamathqa
-```
-
-Analysis needs the installed dependencies and saved evidence, but no GPU, prepared
-examples, or checkpoints. Partial result trees remain partial. See
-[outputs and archives](OUTPUTS.md) for exporting, collecting condition evidence,
-and preserving checkpoints for resume.
-
-## Historical execution
-
-The earlier pipeline/study wrapper scripts, polling helpers, and Telegram alerts
-have been retired. Their original source and detailed instructions remain in Git;
-see [the historical reference](HISTORICAL_RESULTS.md#retired-launchers). Historical
-execution modules are archived at the [recorded revision](HISTORICAL_RESULTS.md#retired-execution-modules).
-Historical reporting has an independent [analysis command](HISTORICAL_RESULTS.md#offline-analysis).
-YAML recipes remain as historical references and standalone validation inputs.
+The environment takes precedence over the file. `configs/telegram.local.json` is
+Git-ignored; never commit a token. Forced termination or node loss may prevent an alert,
+so treat `status.json` and `invocations.jsonl` as the authoritative record.

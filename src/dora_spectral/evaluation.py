@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from dora_spectral.engine.data import collate
+from dora_spectral.data.batching import collate
 
 
 def target_loss(logits, labels):
@@ -46,14 +46,19 @@ def evaluation_state(model, tokenizer=None):
 
 
 @torch.no_grad()
-def answer_nll(model, rows, config, budget, device="cuda"):
+def answer_nll(model, rows, config, budget, device="cuda", *, tokenizer):
     with evaluation_state(model):
         model.eval()
         loss, count = 0.0, 0
         for offset in range(0, len(rows), config["microbatch_size"]):
             budget.check(reserve=30)
             batch = collate(
-                rows[offset : offset + config["microbatch_size"]], config["pad_id"], device
+                [
+                    rows[i]
+                    for i in range(offset, min(offset + config["microbatch_size"], len(rows)))
+                ],
+                tokenizer,
+                device,
             )
             logits = model(
                 input_ids=batch["input_ids"], attention_mask=batch["attention_mask"]
@@ -92,3 +97,16 @@ def generate_responses(model, tokenizer, prompts, *, max_new_tokens, budget, dev
                 }
             )
         return responses
+
+
+def evaluate_run(model, rows, *, evaluate, directory, budget, metadata):
+    """Score an initialized model and save its metrics, identity and attempt status."""
+    from dora_spectral.common.io import write_json
+    from dora_spectral.execution import budget_signals
+    from dora_spectral.tracking import record_invocation, write_metadata
+
+    write_metadata(directory, metadata)
+    with budget_signals(budget), record_invocation(directory, budget):
+        metrics = evaluate(model, rows, directory, budget)
+        write_json(directory / "metrics.json", metrics)
+    return metrics

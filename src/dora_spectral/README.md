@@ -1,33 +1,20 @@
-# Source layout
+# Source map
 
-| Package | Files and responsibilities |
+| Module | Responsibility |
 | --- | --- |
-| `adapters/` | `initialization.py`: spectral and matched-random factors. `model.py`: PEFT adapter construction, forward rules, and adapter state. |
-| `engine/` | `data.py`: generic padding/batching. `training.py`: optimization and checkpoints. `diagnostics.py`: effective-weight measurements and counterfactual probes. |
-| `tasks/` | `gsm8k.py`: splits, formatting, encoding, and evaluation. `gsm8k_answers.py`: numeric parsing/scoring. `gsm8k_data.py`: GSM8K cache preparation. `metamathqa.py`: sampled training preprocessing. `datasets.py`: independent data specifications and composition. |
-| `models.py`, `evaluation.py` | Explicit model/tokenizer loading; task-independent loss primitives, NLL and generation. |
-| `workflows/` | `execution.py`: run identity, validation, and allocation budgets. `runs.py`: typed run inputs and single-run execution. `records.py`: metadata and attempts. `gsm8k_evaluation.py`: development evaluation callbacks. `math_metrics.py`: separate MetaMathQA/GSM8K measurements. `tuning.py`: ranking, promotion, and LR locking. `validation.py`: model and numerical correctness gates. |
-| `reporting/` | `archive.py`: explicit checksummed archives and restore. `export.py`: shareable experiment evidence and figures. `statistics.py`: pure paired comparisons and intervals. `comparisons.py`: endpoint, runtime, and diagnostic tables/figures shared by the new experiments. `results.py`: prediction validation and saved-result readers. `historical.py`: read-only historical manifests, test validation, and runtime ledgers. `analysis.py`: standalone historical study reports. `fixed_setting_report.py`: fixed-setting reports. `tuned_math.py`: tuned MetaMathQA results and convergence. `curves.py`: learning-curve tables and plots. |
-| `common/` | `conditions.py`: shared condition names and validation. `streams.py`: deterministic random streams. `schedules.py`: optimizer-step markers and measurement subsets. `numerics.py`: numerical comparison helpers. `provenance.py`: source fingerprints, environment, and source snapshots. `io.py`: JSON and CSV artifacts. |
+| `adapters/` | SVD/random matched factors, stock PEFT construction and the narrow controlled forward/gradient extension. |
+| `data/` | Pinned datasets, group-disjoint splits/exclusions, prompt masking, Arrow persistence and library collation. |
+| `models.py` | Pinned tokenizer/backbone construction. |
+| `training.py` | One public Trainer call, compact checkpoint restore, measurement/stop callback. |
+| `evaluation.py` | Token-weighted answer NLL, greedy generation and state restoration. |
+| `measurements/` | Saved development plans, their execution and GSM8K scoring. |
+| `runs.py` | Small recipe settings/run specification values. |
+| `tuning.py` | Fixed LR grid, promotion and immutable selection. |
+| `tracking.py`, `execution.py` | Run identity, producer context, attempt status, allocation and signal handling. |
+| `notifications.py` | Optional, best-effort stage alerts; never required and never outcome-changing. |
+| `reporting/` | One reader/report pipeline, paired statistics, tidy tables/figures and explicit evidence collection. |
+| `common/` | Small shared IO, schedules, seed streams, progress lines and numerical setup. |
 
-The active entry points are [`experiments/rank_sensitivity.py`](../../experiments/rank_sensitivity.py)
-and [`experiments/metamathqa.py`](../../experiments/metamathqa.py). They compose data,
-models, training, measurements, and independent reporting. `records.py` saves attempts and exports run evidence. Experiment sessions export
-the full result tree, including decisions and charts, to tracked `reports/`.
-`reporting/archive.py` explicitly packages results for analysis or resume.
-See [outputs](../../docs/OUTPUTS.md) for the artifact layout.
-
-Historical reporting uses `reporting/historical.py` and `reporting/analysis.py`
-directly. Original study execution is available at the
-[recorded historical revisions](../../docs/HISTORICAL_RESULTS.md#retired-execution-modules).
-The retained YAML recipes are reference material and inputs to the standalone
-validation CLI. Python experiments provide prepared data and settings directly
-to validation; their settings are authored in Python.
-
-Source fingerprints use package-relative paths and include every nested Python module.
-Existing frozen studies retain their original fingerprints and require their original code
-for continued execution. Historical analysis reads recorded evidence through
-`python -m dora_spectral.reporting.analysis --directory PATH --output NEW_PATH`.
-It validates saved provenance without requiring the current execution version.
-
-See the [codebase review](../../CODEBASE_REVIEW.md) for the responsibility audit and simplification decisions.
+Read a recipe first, then follow its model/data/Trainer calls. The custom math is in the
+adapter variant; training is stock Hugging Face Trainer. See the
+[study protocol](../../experiments/METAMATHQA.md) and [outputs](../../docs/OUTPUTS.md).

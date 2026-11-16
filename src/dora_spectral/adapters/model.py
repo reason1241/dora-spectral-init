@@ -3,6 +3,8 @@
 from pathlib import Path
 
 import torch
+from peft import LoraConfig, TaskType, get_peft_model
+from peft.tuners._buffer_dict import BufferDict
 from peft.tuners.lora.layer import Linear, LoraVariant
 from torch import nn
 from torch.nn import functional as F
@@ -48,11 +50,15 @@ class ControlledVariant(LoraVariant):
     def forward(self, module, *, active_adapter, x, result, **kwargs):
         a = module.lora_A[active_adapter]
         b = module.lora_B[active_adapter]
-        delta = b(a(x)) - F.linear(F.linear(x, module.initial_A), module.initial_B)
+        delta = b(a(x)) - F.linear(
+            F.linear(x, module.lora_initial_A[active_adapter]),
+            module.lora_initial_B[active_adapter],
+        )
         if self.rule == "additive":
             return result + delta
         direction = module.base_layer.weight.float() + (
-            b.weight @ a.weight - module.initial_B @ module.initial_A
+            b.weight @ a.weight
+            - module.lora_initial_B[active_adapter] @ module.lora_initial_A[active_adapter]
         )
         norm = direction.norm(dim=1).clamp_min(1e-12)
         if self.rule == "detached":
@@ -102,6 +108,19 @@ def attach(
     ]
     if not layers:
         raise ValueError("no target projections found")
+    devices = sorted({p.device.index for p in model.parameters() if p.is_cuda})
+    with torch.random.fork_rng(devices=devices):
+        adapted = get_peft_model(
+            model,
+            LoraConfig(
+                task_type=TaskType.CAUSAL_LM,
+                r=rank,
+                lora_alpha=rank,
+                lora_dropout=0,
+                target_modules=list(targets),
+                use_dora=rule != "additive",
+            ),
+        )
     audit = {
         "condition": condition,
         "backend": "peft",
@@ -145,8 +164,12 @@ def attach(
                 adapter.lora_B["default"].weight.copy_(b)
             # SVD/QR factors may be column-major. Preserve the actual parameter layout
             # so the cancelling forwards use identical GEMM layouts at initialization.
-            adapter.register_buffer("initial_A", adapter.lora_A["default"].weight.detach().clone())
-            adapter.register_buffer("initial_B", adapter.lora_B["default"].weight.detach().clone())
+            adapter.lora_initial_A = BufferDict(
+                {"default": adapter.lora_A["default"].weight.detach().clone()}, persistent=True
+            )
+            adapter.lora_initial_B = BufferDict(
+                {"default": adapter.lora_B["default"].weight.detach().clone()}, persistent=True
+            )
             adapter.lora_variant["default"] = ControlledVariant(rule)
             expected = (gamma * svd.singular_values).sort().values
             errors = [
@@ -162,27 +185,4 @@ def attach(
         setattr(model.get_submodule(parent), attribute, adapter)
         audit["layers"].append(entry)
     audit["trainable_parameters"] = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    return audit
-
-
-def adapter_state(model):
-    """Checkpoint FP32 adapters and frozen corrections, excluding the pinned base."""
-    return {
-        name: {
-            key: value
-            for key, value in module.state_dict().items()
-            if not key.startswith("base_layer.")
-        }
-        for name, module in model.named_modules()
-        if isinstance(module, Linear)
-    }
-
-
-def load_adapter_state(model, state):
-    expected = adapter_state(model)
-    if state.keys() != expected.keys():
-        raise ValueError("checkpoint adapter names differ")
-    for name, values in state.items():
-        if values.keys() != expected[name].keys():
-            raise ValueError(f"checkpoint adapter fields differ: {name}")
-        model.get_submodule(name).load_state_dict(values, strict=False)
+    return adapted, audit

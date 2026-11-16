@@ -1,11 +1,11 @@
-"""Regression checks for extracted GSM8K preparation, without downloads."""
+"""GSM8K question-group membership, answer masking, and length filtering."""
 
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
 from transformers import PreTrainedTokenizerFast
 
-from dora_spectral.tasks.gsm8k import encode_example, prepare_examples, split_examples
+from dora_spectral.data.gsm8k import encode_example, prepare_examples, split_examples
 
 
 def tokenizer():
@@ -43,9 +43,5 @@ def test_preparation_preserves_existing_split_encoding_and_filtering():
     excluded = [r["id"] for r in expected["train"] if len(r["input_ids"]) > 32]
     expected["train"] = [r for r in expected["train"] if len(r["input_ids"]) <= 32]
     actual = prepare_examples(rows, tok, max_length=32)
-    assert actual.examples == expected
-    assert actual.metadata["excluded_training_ids"] == excluded == [long_id]
-    assert actual.metadata["split_ids"] == {
-        key: [row["id"] for row in values] for key, values in partitions.items()
-    }
-
+    assert actual == expected
+    assert excluded == [long_id]

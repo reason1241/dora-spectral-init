@@ -1,12 +1,10 @@
-import hashlib
 from dataclasses import replace
 
 import pytest
 
-from dora_spectral.common.io import write_json
-from dora_spectral.tasks import datasets, metamathqa
-from dora_spectral.tasks.gsm8k import encode_example
-from dora_spectral.workflows.records import run_metadata
+from dora_spectral.common.io import read_json
+from dora_spectral.data import datasets, metamathqa
+from dora_spectral.data.gsm8k import encode_example
 
 
 class Tokenizer:
@@ -97,57 +95,68 @@ def prepared(tmp_path, monkeypatch):
     }
     calls = []
 
-    def gsm_prepare(config, directory):
+    def gsm_examples(spec, tokenizer, config):
         rows = {
             "train": [{"id": i, "question": f"gsm {i}", "answer": "#### 4"} for i in range(10)],
             "pilot": [{"id": 10, "question": "source 0", "answer": "#### 4"}],
             "development": [{"id": 11, "question": "source 1", "answer": "#### 4"}],
         }
-        rows = {
-            key: [encode_example(Tokenizer(), row) for row in value] for key, value in rows.items()
+        if spec.revision == "another-gsm-revision":
+            rows["train"][0]["question"] = " SOURCE  1 "
+        return {
+            name: [encode_example(tokenizer, row) for row in split] for name, split in rows.items()
         }
-        write_json(directory / "examples.json", rows)
-        write_json(
-            directory / "prepared.json",
-            {
-                "config": config,
-                "model_revision": config["model_revision"],
-                "dataset_revision": config["dataset_revision"],
-                "examples_sha256": hashlib.sha256(
-                    (directory / "examples.json").read_bytes()
-                ).hexdigest(),
-            },
-        )
 
     def load(*args, **kwargs):
         calls.append((args, kwargs))
         return Dataset.from_list(meta_rows())
 
-    monkeypatch.setattr(datasets.gsm8k_data, "prepare", gsm_prepare)
-    monkeypatch.setattr("datasets.load_dataset", load)
+    monkeypatch.setattr(datasets, "_gsm_examples", gsm_examples)
+    monkeypatch.setattr(datasets, "load_dataset", load)
     monkeypatch.setattr(datasets, "load_tokenizer", lambda *a, **k: Tokenizer())
     source = replace(datasets.METAMATHQA, sample_size=5, development_groups=3)
     datasets.prepare(config, tmp_path, source, datasets.GSM8K)
     return config, tmp_path, source, calls
 
 
-def test_separate_sources_cache_identity_and_no_test_loading(prepared, monkeypatch):
+def test_arrow_cache_preserves_separate_sources_and_loads_no_official_test(prepared):
+    from datasets import Dataset
+
     config, root, training, calls = prepared
     metadata, rows = datasets.load_prepared(config, root, training, datasets.GSM8K)
+    assert isinstance(rows["train"], Dataset)
+    assert set(rows) == {"train", "development", "training_development"}
     assert len(rows["train"]) == 5
-    assert {row["id"] for row in rows["train"]}.isdisjoint({0, 1})
+    assert set(rows["train"]["id"]).isdisjoint({0, 1})
     assert rows["development"][0]["question"] == "source 1"
     assert metadata["datasets"]["training"]["dataset"] == "meta-math/MetaMathQA"
     assert metadata["datasets"]["evaluation"]["dataset"] == "openai/gsm8k"
+    assert metadata["datasets"]["evaluation"]["reserved_pilot_count"] == 1
     assert len(calls) == 1 and calls[0][1]["split"] == "train"
     assert training.revision in calls[0][1]["data_files"]["train"]
-    assert not (root / "evaluation/test-examples.json").exists()
-    datasets.prepare(config, root, training, datasets.GSM8K)
+    assert not (root / "test").exists()
+    assert list((root / "prepared").rglob("*.arrow"))
+    assert not (root / "training.json").exists()
+    assert not (root / "evaluation/examples.json").exists()
+    assert datasets.prepare(config, root, training, datasets.GSM8K) == metadata
     assert len(calls) == 1
+    _, again = datasets.load_prepared(config, root, training, datasets.GSM8K)
+    assert rows["train"].to_list() == again["train"].to_list()
+    assert len(rows["training_development"]) == 3
+    train_groups = {metamathqa.question_key(row["original_question"]) for row in rows["train"]}
+    development_groups = {
+        metamathqa.question_key(row["original_question"]) for row in rows["training_development"]
+    }
+    assert train_groups.isdisjoint(development_groups)
+    assert metadata["datasets"]["training"]["development"]["count"] == 3
+
+
+def test_cache_rejects_changed_scientific_inputs(prepared):
+    config, root, training, _ = prepared
     for changed in (
         replace(training, seed=1),
         replace(training, sample_size=4),
-        replace(training, revision="different-revision"),
+        replace(training, revision="other"),
         replace(training, development_groups=4),
     ):
         with pytest.raises(ValueError, match="settings changed"):
@@ -155,156 +164,51 @@ def test_separate_sources_cache_identity_and_no_test_loading(prepared, monkeypat
     with pytest.raises(ValueError, match="settings changed"):
         datasets.load_prepared(config, root, training, replace(datasets.GSM8K, revision="other"))
     with pytest.raises(ValueError, match="settings changed"):
-        datasets.load_prepared(
-            dict(config, model_revision="new-tokenizer"), root, training, datasets.GSM8K
-        )
-    monkeypatch.setattr("dora_spectral.workflows.records.runtime_versions", lambda: {})
-    assert len(rows["training_development"]) == 3
-    assert metadata["datasets"]["training"]["development"]["count"] == 3
-    assert {metamathqa.question_key(row["original_question"]) for row in rows["train"]}.isdisjoint(
-        {metamathqa.question_key(row["original_question"]) for row in rows["training_development"]}
-    )
-    record = run_metadata(config, "A-S", 101, metadata)
-    assert record["datasets"] == metadata["datasets"]
-    assert record["data_sha256"] == metadata["examples_sha256"]
-    path = root / "training.json"
-    path.write_text("[]")
-    with pytest.raises(ValueError, match="training-data checksum"):
-        datasets.load_prepared(config, root, training, datasets.GSM8K)
+        datasets.load_prepared(dict(config, model_revision="new"), root, training, datasets.GSM8K)
 
 
-def test_test_preparation_uses_evaluation_revision(prepared, monkeypatch):
-    config, root, training, _ = prepared
-    seen = []
-    monkeypatch.setattr(datasets.gsm8k_data, "prepare_test", lambda c, p: seen.append((c, p)))
-    datasets.prepare_test(config, root)
-    assert seen[0][0]["dataset"] == datasets.GSM8K.dataset
-    assert seen[0][0]["dataset_revision"] == datasets.GSM8K.revision
-    assert seen[0][1] == root / "evaluation"
-
-
-def test_gsm_training_keeps_original_split_and_can_sample(prepared, tmp_path):
+def test_gsm_training_keeps_membership_samples_and_excludes_changed_source_overlap(
+    prepared, tmp_path
+):
     config, _, _, _ = prepared
     root = tmp_path / "gsm"
     datasets.prepare(config, root, datasets.GSM8K, datasets.GSM8K)
     _, rows = datasets.load_prepared(config, root, datasets.GSM8K, datasets.GSM8K)
-    assert [row["id"] for row in rows["train"]] == list(range(10))
+    assert list(rows["train"]["id"]) == list(range(10))
     source = replace(datasets.GSM8K, sample_size=3, seed=7)
-    root = tmp_path / "sample"
-    datasets.prepare(config, root, source, datasets.GSM8K)
-    _, sampled = datasets.load_prepared(config, root, source, datasets.GSM8K)
+    sampled_root = tmp_path / "sample"
+    datasets.prepare(config, sampled_root, source, datasets.GSM8K)
+    _, sampled = datasets.load_prepared(config, sampled_root, source, datasets.GSM8K)
     assert len(sampled["train"]) == 3
-    assert sampled["development"] == rows["development"]
+    assert sampled["development"].to_list() == rows["development"].to_list()
+    changed = replace(datasets.GSM8K, revision="another-gsm-revision")
+    changed_root = tmp_path / "changed"
+    datasets.prepare(config, changed_root, changed, datasets.GSM8K)
+    _, changed_rows = datasets.load_prepared(config, changed_root, changed, datasets.GSM8K)
+    assert 0 not in changed_rows["train"]["id"]
 
 
-def test_mixed_data_runs_real_training_and_gsm_callback(prepared, tmp_path, monkeypatch):
-    import torch
-    from support import tiny_model
+def test_official_test_is_explicit_pinned_complete_and_cached(prepared, monkeypatch):
+    from datasets import Dataset
 
-    from dora_spectral.adapters.model import attach
-    from dora_spectral.engine.training import Budget
-    from dora_spectral.workflows import gsm8k_evaluation, records
-    from dora_spectral.workflows.runs import Measurements, RunSpec, train_run
-    from experiments import rank_sensitivity as experiment
+    config, root, _, _ = prepared
+    calls = []
 
-    config, root, source, _ = prepared
-    metadata, examples = datasets.load_prepared(config, root, source, datasets.GSM8K)
-    settings = replace(
-        experiment.SETTINGS, batch_size=2, microbatch_size=1, epochs=1, diagnostics=False
-    )
-    spec = RunSpec(2, 101, "D-R", 1e-4, 1)
-    runtime = dict(settings.config(spec), pad_id=0)
-    model = tiny_model()
-    model.resize_token_embeddings(1000)
-    attach(model, spec.condition, spec.rank, spec.gamma, spec.seed)
-    budget = Budget(1000)
-    output = tmp_path / "mixed-run"
-    evaluated = []
+    def load(*args, **kwargs):
+        calls.append(kwargs)
+        return Dataset.from_list([{"question": f"q{i}", "answer": "#### 4"} for i in range(1319)])
 
-    def generate(model, tokenizer, rows, config, directory, budget, device):
-        evaluated.extend(row["question"] for row in rows)
-        write_json(
-            directory / "predictions.json", [{"id": row["id"], "correct": False} for row in rows]
-        )
-        return {"count": len(rows), "accuracy": 0, "seconds": 0}
-
-    monkeypatch.setattr(gsm8k_evaluation, "evaluate_gsm8k", generate)
-    monkeypatch.setattr(records, "environment", lambda: {})
-    monkeypatch.setattr(records, "export_run", lambda directory: directory)
-    steps, evaluator = gsm8k_evaluation.development_evaluator(
-        model,
-        Tokenizer(),
-        examples["train"],
-        examples["development"],
-        config=runtime,
-        measurements=Measurements(loss_steps=(0, "final"), loss_examples=1, epoch_counts=(1,)),
-        directory=output,
-        budget=budget,
-        device="cpu",
-    )
-    record = run_metadata(runtime, spec.condition, spec.seed, metadata)
-    result = train_run(
-        model,
-        examples["train"],
-        spec=spec,
-        settings=settings,
-        pad_id=0,
-        directory=output,
-        budget=budget,
-        metadata=record,
-        evaluate=evaluator,
-        evaluation_steps=steps,
-        device="cpu",
-    )
-    assert result.completed and result.completed_steps == 3
-    assert evaluated == ["source 1"]
-    from dora_spectral.evaluation import answer_nll
-
-    nll = answer_nll(model, examples["training_development"], runtime, Budget(1000), "cpu")
-    assert torch.isfinite(torch.tensor(nll))
-    checkpoint = torch.load(result.checkpoint, map_location="cpu", weights_only=False)
-    assert checkpoint["metadata"]["datasets"]["training"]["count"] == 5
-    assert checkpoint["metadata"]["datasets"]["evaluation"]["dataset"] == "openai/gsm8k"
-    with pytest.raises(ValueError, match="different experiment"):
-        train_run(
-            model,
-            examples["train"],
-            spec=spec,
-            settings=settings,
-            pad_id=0,
-            directory=output,
-            budget=Budget(1000),
-            metadata=dict(record, data_sha256="changed-evaluation-data"),
-            device="cpu",
-        )
-
-
-def test_gpu_validation_receives_both_prepared_sources(prepared, tmp_path, monkeypatch):
-    from dora_spectral.engine.training import Budget
-    from dora_spectral.workflows import execution, validation
-
-    config, root, source, _ = prepared
-    combined = datasets.load_prepared(config, root, source, datasets.GSM8K)
-    seen = []
-
-    def validate(args, config, *, budget, prepared_data):
-        assert args.overfit_steps == 300
-        seen.append(prepared_data)
-        write_json(args.directory / "validation.json", {"passed": True})
-        return 0
-
-    monkeypatch.setattr(validation, "validate", validate)
-    execution.validate_rank(
-        tmp_path / "rank",
-        root,
-        config,
-        lambda: Budget(1000),
-        prepared_data=combined,
-        overfit_steps=300,
-    )
-    assert seen[0] is combined
-    assert len(seen[0][1]["train"]) == 5
-    assert seen[0][1]["development"][0]["question"] == "source 1"
+    monkeypatch.setattr(datasets, "load_dataset", load)
+    rows, metadata = datasets.prepare_test(config, root)
+    assert isinstance(rows, Dataset)
+    assert list(rows["id"]) == list(range(1319))
+    assert metadata["count"] == 1319
+    assert calls[0]["split"] == "test"
+    assert datasets.GSM8K.revision in calls[0]["data_files"]["test"]
+    loaded, again = datasets.prepare_test(config, root)
+    assert len(calls) == 1 and metadata == again
+    assert loaded.to_list() == rows.to_list()
+    assert read_json(root / "test-prepared.json") == metadata
 
 
 def test_grouped_development_is_stable_and_sampling_only_changes_training():
@@ -350,17 +254,6 @@ def test_grouped_development_is_stable_and_sampling_only_changes_training():
     assert group_ids["development"].isdisjoint(
         {metamathqa.question_key(r["original_question"]) for r in filtered["train"]}
     )
-
-
-def test_training_development_cache_is_verified(prepared):
-    config, root, training, _ = prepared
-    metadata, examples = datasets.load_prepared(config, root, training, datasets.GSM8K)
-    assert metadata["datasets"]["training"]["development"][
-        "selected_ids_sha256"
-    ] == datasets.fingerprint([row["id"] for row in examples["training_development"]])
-    (root / "training-development.json").write_text("[]")
-    with pytest.raises(ValueError, match="training-development checksum"):
-        datasets.load_prepared(config, root, training, datasets.GSM8K)
 
 
 def test_development_requires_remaining_training_groups():

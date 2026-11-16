@@ -1,140 +1,109 @@
-"""Copy small experiment evidence into reports without loading models or checkpoints."""
+"""Copy measurements, predictions, decisions, and figures for sharing."""
 
 import argparse
-import getpass
 import hashlib
 import json
 import shutil
 from pathlib import Path
 
-from dora_spectral.common.provenance import environment as environment
-from dora_spectral.common.provenance import utc_now as utc_now
+from dora_spectral.common.io import read_json
 
-EVIDENCE_SUFFIXES = {
-    ".json",
-    ".jsonl",
-    ".log",
-    ".xml",
-    ".yaml",
-    ".yml",
-    ".csv",
-    ".png",
-    ".svg",
-    ".pdf",
-    ".md",
-    ".txt",
-}
+EVIDENCE_SUFFIXES = {".json", ".jsonl", ".csv", ".png", ".svg", ".pdf", ".md", ".txt", ".log"}
 
 
-def report_directory(directory, reports=Path("reports"), user=None):
-    """Preserve the path below outputs/ or runs/ under reports/<user>/."""
-    user = getpass.getuser() if user is None else user
-    if not user or user in {".", ".."} or Path(user).name != user or "\\" in user:
-        raise ValueError("report user must be a single, nonempty path component")
-    source = directory.resolve()
-    for root in ("outputs", "runs"):
-        if source.is_relative_to(Path(root).resolve()):
-            relative = source.relative_to(Path(root).resolve())
-            break
-    else:
-        identity = hashlib.sha256(str(source).encode()).hexdigest()[:12]
-        relative = Path("external") / f"{source.name}-{identity}"
-    return reports.resolve() / user / relative
+def export_experiment(source, destination):
+    """Copy report evidence to destination, excluding tokenized data and model weights.
 
+    Checkpoints and weight snapshots stay with their producer for offline weight analysis.
 
-def _recorded_user(directory):
-    for name in ("status.json", "invocations.jsonl", "run.json", "provenance.json"):
-        path = directory / name
-        if not path.exists():
-            continue
-        text = path.read_text()
-        records = [text] if name.endswith(".json") else reversed(text.splitlines())
-        for record in records:
-            try:
-                saved = json.loads(record)
-            except ValueError:
-                continue
-            if isinstance(saved, dict) and isinstance(saved.get("environment"), dict):
-                user = saved["environment"].get("user")
-                if isinstance(user, str) and user:
-                    return user
-    return None
-
-
-def export_experiment(directory, reports=Path("reports"), user=None):
-    """Copy analysis evidence and source snapshots, excluding datasets and checkpoints."""
-    source = directory.resolve()
-    if source == reports.resolve():
-        raise ValueError("raw runs and reports must use separate, non-nested directories")
-    # Analysis can run directly on shared reports without creating another report tree.
-    if source.is_relative_to(reports.resolve()):
-        return source
-    destination = report_directory(
-        source, reports, _recorded_user(source) if user is None else user
-    )
+    Existing matching conditions may be refreshed; other conditions remain in place.
+    Settings and run identities must agree before any files are copied.
+    """
+    source, destination = Path(source).resolve(), Path(destination).resolve()
+    if not source.is_dir():
+        raise FileNotFoundError(source)
     if source == destination or source in destination.parents or destination in source.parents:
-        raise ValueError("raw runs and reports must use separate, non-nested directories")
-    evidence = []
+        raise ValueError("source and destination must be separate, non-nested directories")
+    files = []
+    protected = []
+    for identity in source.rglob("run.json"):
+        relative = identity.parent.relative_to(source)
+        target = destination / relative
+        target_status = target / "status.json"
+        source_status = identity.parent / "status.json"
+        if target_status.exists() and read_json(target_status)["status"] == "complete":
+            if not source_status.exists() or read_json(source_status)["status"] != "complete":
+                protected.append(relative)
     for path in sorted(source.rglob("*")):
+        relative = path.relative_to(source)
         if not path.is_file():
             continue
-        relative = path.relative_to(source)
-        if any((source / parent).is_symlink() for parent in (relative, *relative.parents)):
+        if any(part in {"svd", ".cache", "snapshots"} for part in relative.parts):
             continue
-        if any(part in {".cache", "svd"} for part in relative.parts):
+        if "data" in relative.parts and relative.as_posix() not in {
+            "data/prepared.json",
+            "data/test-prepared.json",
+        }:
             continue
-        if "data" in relative.parts and path.name not in {"prepared.json", "test-prepared.json"}:
+        if any(part.startswith("checkpoint-") for part in relative.parts):
             continue
-        if path.suffix not in EVIDENCE_SUFFIXES and relative.parts[-2:] != (
-            "provenance",
-            "source.tar.gz",
+        if path.suffix not in EVIDENCE_SUFFIXES:
+            continue
+        if path.name == "environment.json":
+            canonical = json.dumps(read_json(path), sort_keys=True, separators=(",", ":")).encode()
+            relative = (
+                relative.parent / "environments" / (hashlib.sha256(canonical).hexdigest() + ".json")
+            )
+        elif path.name not in {"invocations.jsonl", "run.json"} and any(
+            relative.is_relative_to(root) for root in protected
         ):
             continue
         target = destination / relative
-        if path.name in {"settings.json", "study.json", "run.json"} and target.exists():
-            if json.loads(target.read_text()) != json.loads(path.read_text()):
-                raise ValueError(f"report destination belongs to a different experiment: {target}")
-        evidence.append((path, target))
-    for path, target in evidence:
+        if (
+            path.name in {"settings.json", "run.json", "selection.json", "promotions.json"}
+            and target.exists()
+        ):
+            if read_json(path) != read_json(target):
+                raise ValueError(f"destination belongs to a different experiment: {target}")
+        if path.name in {"predictions.json", "metrics.json"} and target.exists():
+            roots = [parent for parent in path.parents if (parent / "run.json").exists()]
+            root = roots[0] if roots else None
+            if root is not None:
+                target_root = destination / root.relative_to(source)
+                statuses = [parent / "status.json" for parent in (root, target_root)]
+                complete = all(
+                    status.exists() and read_json(status)["status"] == "complete"
+                    for status in statuses
+                )
+                if complete and read_json(path) != read_json(target):
+                    raise ValueError(f"conflicting completed result: {target}")
+        files.append((path, target))
+    if not files:
+        raise ValueError(f"no experiment evidence under {source}")
+    for path, target in files:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix(target.suffix + ".tmp")
-        shutil.copy2(path, temporary)
+        if path.name == "invocations.jsonl" and target.exists():
+            entries = [
+                json.loads(line)
+                for file in (target, path)
+                for line in file.read_text().splitlines()
+                if line.strip()
+            ]
+            unique = {json.dumps(entry, sort_keys=True): entry for entry in entries}
+            temporary.write_text("".join(key + "\n" for key in sorted(unique)))
+        else:
+            shutil.copy2(path, temporary)
         temporary.replace(target)
     return destination
 
 
-def export_run(directory, reports=Path("reports"), user=None):
-    """Export a recorded run's evidence without model weights or prepared examples."""
-    if not (directory / "run.json").exists():
-        raise ValueError(f"no run.json found: {directory}")
-    return export_experiment(directory, reports, user)
-
-
-def export_runs(directory, reports=Path("reports"), user=None):
-    if (directory / "settings.json").exists() or any(directory.glob("rank-*/settings.json")):
-        return [export_experiment(directory, reports, user)]
-    candidates = sorted(
-        path.parent for path in directory.rglob("run.json") if not path.is_symlink()
-    )
-    if not candidates:
-        raise ValueError(f"no run.json files found under {directory}")
-    return [export_run(path, reports, user) for path in candidates]
-
-
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--runs", type=Path, default=Path("runs"), help="one run or a campaign root"
-    )
-    parser.add_argument(
-        "--reports", type=Path, default=Path("reports"), help="evidence destination"
-    )
-    parser.add_argument(
-        "--user", help="override report user; default: recorded execution user or current OS user"
-    )
-    args = parser.parse_args()
-    for destination in export_runs(args.runs, args.reports, args.user):
-        print(f"Experiment evidence: {destination}")
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args(argv)
+    print(f"Experiment evidence: {export_experiment(args.source, args.destination)}")
     return 0
 
 

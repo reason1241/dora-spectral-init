@@ -6,18 +6,20 @@ build-backend = "hatchling.build"
 name = "dora-spectral-init"
 version = "0.1.0"
 requires-python = "==3.11.*"
-dependencies = ["torch==2.6.0", "numpy", "pyyaml"]
+dependencies = []
 
 [project.optional-dependencies]
 models = [
-  "transformers",
+  "torch==2.6.0",
+  "numpy",
+  "transformers==4.57.6",
   "datasets",
   "peft==0.18.1",
   "accelerate",
   "safetensors",
   "huggingface-hub",
 ]
-analysis = ["scipy", "matplotlib"]
+analysis = ["numpy", "scipy", "pandas", "matplotlib"]
 # Choose cpu or cuda when syncing.
 cpu = ["torch"]
 cuda = ["torch; sys_platform == 'linux'"]

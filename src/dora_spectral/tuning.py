@@ -3,22 +3,13 @@
 import hashlib
 import math
 
-from dora_spectral.common.io import read_json, write_json
+from dora_spectral.common.io import read_json
 from dora_spectral.reporting.results import finished
+from dora_spectral.tracking import freeze
 
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def freeze(path, value):
-    """Save a decision once; require identical content on subsequent calls."""
-    if path.exists():
-        if read_json(path) != value:
-            raise ValueError(f"saved decision differs: {path}")
-    else:
-        write_json(path, value)
-    return value
 
 
 def ranked_candidates(records):

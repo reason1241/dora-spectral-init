@@ -1,36 +1,26 @@
 """Compare fixed-setting spectral and matched-random adapters across ranks."""
 
 import argparse
-import hashlib
 import json
 import math
 from dataclasses import asdict
 from pathlib import Path
 
-from dora_spectral.adapters.model import attach, load_adapter_state
+from dora_spectral.adapters.model import attach
 from dora_spectral.common.io import read_json, write_json
-from dora_spectral.common.provenance import execution_hashes
-from dora_spectral.engine.training import BudgetExpired
+from dora_spectral.data.datasets import GSM8K, load_prepared, prepare, prepare_test
+from dora_spectral.evaluation import evaluate_run
+from dora_spectral.execution import session
+from dora_spectral.measurements import evaluation_callback
+from dora_spectral.measurements.gsm8k import Measurements, score
 from dora_spectral.models import load_components, require_gpu
-from dora_spectral.reporting.fixed_setting_report import analyze_fixed
+from dora_spectral.notifications import stage_alerts
+from dora_spectral.reporting.report import analyze
 from dora_spectral.reporting.results import finished
-from dora_spectral.tasks.datasets import GSM8K, load_prepared, prepare, prepare_test
-from dora_spectral.workflows.execution import (
-    initialize,
-    require_validation,
-    session,
-    validate_rank,
-)
-from dora_spectral.workflows.gsm8k_evaluation import development_evaluator, score
-from dora_spectral.workflows.records import run_metadata
-from dora_spectral.workflows.runs import (
-    Measurements,
-    RunSettings,
-    RunSpec,
-    evaluate_run,
-    load_checkpoint,
-    train_run,
-)
+from dora_spectral.runs import RunSettings, RunSpec
+from dora_spectral.tracking import freeze, record_environment, run_metadata
+from dora_spectral.training import BudgetExpired, latest_checkpoint, load_checkpoint, train
+from dora_spectral.tuning import digest
 
 CONDITIONS = ("A-S", "A-R", "D-S", "D-R")
 SEEDS = (101, 202, 303)
@@ -55,57 +45,74 @@ def run_plan(ranks, conditions=CONDITIONS, seeds=SEEDS):
     ]
 
 
-def training_config(spec, train_rows=None):
-    horizon = (
-        None
-        if train_rows is None
-        else math.ceil(len(train_rows) / SETTINGS.batch_size) * SETTINGS.epochs
+def training_config(spec):
+    return SETTINGS.config(spec)
+
+
+def initialize(directory, config, prepared, examples, *, seeds, epoch_counts):
+    epoch = math.ceil(len(examples["train"]) / config["batch_size"])
+    settings = freeze(
+        directory / "settings.json",
+        {
+            "schema_version": 4,
+            "experiment": "rank-sensitivity",
+            "config": config,
+            "data_sha256": prepared["examples_sha256"],
+            "datasets": prepared.get("datasets", {}),
+            "conditions": list(CONDITIONS),
+            "confirmation_seeds": list(seeds),
+            "learning_rate": LEARNING_RATE,
+            "gamma": GAMMA,
+            "epoch_evaluation_counts": list(epoch_counts),
+            "epoch_steps": epoch,
+            "horizon": epoch * config["epochs"],
+            "test_count": 1319,
+            "measurement_plans": {
+                "confirmation": MEASUREMENTS.plan(epoch, config["epochs"], examples["development"])
+            },
+        },
     )
+    record_environment(directory)
+    return settings
+
+
+def metadata_for(config, spec, prepared, settings_path):
     return dict(
-        SETTINGS.config(spec),
-        conditions=list(CONDITIONS),
-        tracking=MEASUREMENTS.tracking(horizon),
-        counterfactuals=False,
+        run_metadata(config, spec.condition, spec.seed, prepared),
+        settings_sha256=digest(settings_path),
     )
 
 
-def metadata_for(config, spec, prepared, settings):
-    return dict(
-        run_metadata(config, spec.condition, spec.seed, prepared, sources=execution_hashes()),
-        experiment_sha256=settings["experiment_sha256"],
-    )
-
-
-def train_one(spec, examples, prepared, settings, data, directory, budget):
+def train_one(spec, examples, prepared, data, directory, budget, *, settings_path):
     """Build one adapter model and train it with the experiment's development evaluator."""
-    config = training_config(spec, examples["train"])
-    metadata = metadata_for(config, spec, prepared, settings)
+    config = training_config(spec)
+    metadata = metadata_for(config, spec, prepared, settings_path)
+    metadata["measurement_plan"] = read_json(settings_path)["measurement_plans"]["confirmation"]
     model, tokenizer = load_components(config)
-    config["pad_id"] = tokenizer.pad_token_id
     cache = data / "svd" / config["model_revision"] / str(spec.rank)
-    audit = attach(model, spec.condition, spec.rank, spec.gamma, spec.seed, cache)
+    model, audit = attach(model, spec.condition, spec.rank, spec.gamma, spec.seed, cache)
     write_json(directory / "initialization.json", audit)
-    steps, evaluate = development_evaluator(
+    steps, evaluate = evaluation_callback(
         model,
         tokenizer,
-        examples["train"],
-        examples["development"],
+        datasets={"gsm8k": examples["development"]},
+        plan=metadata["measurement_plan"],
         config=config,
-        measurements=MEASUREMENTS,
         directory=directory,
         budget=budget,
     )
-    return train_run(
+    return train(
         model,
         examples["train"],
-        spec=spec,
-        settings=SETTINGS,
-        pad_id=tokenizer.pad_token_id,
-        directory=directory,
-        budget=budget,
-        metadata=metadata,
-        evaluate=evaluate,
+        config,
+        spec.seed,
+        math.ceil(len(examples["train"]) / config["batch_size"]) * config["epochs"],
+        directory,
+        budget,
+        metadata,
         evaluation_steps=steps,
+        evaluate=evaluate,
+        tokenizer=tokenizer,
     )
 
 
@@ -114,17 +121,20 @@ def test_one(spec, prepared, settings, data, directory, budget, *, checkpoint=No
     config = dict(
         settings["config"], rank=spec.rank, learning_rate=spec.learning_rate, gamma=spec.gamma
     )
-    metadata = metadata_for(config, spec, prepared, settings)
+    metadata = metadata_for(config, spec, prepared, settings_path)
+    if spec.condition != "BASE":
+        if checkpoint is None or not checkpoint.is_dir():
+            raise ValueError("a completed adapter checkpoint is required before test access")
+        if not finished(checkpoint.parent):
+            raise ValueError("adapter training must be complete before test access")
+        metadata["measurement_plan"] = settings["measurement_plans"]["confirmation"]
     model, tokenizer = load_components(config)
-    if checkpoint is not None:
+    if spec.condition != "BASE":
         cache = data / "svd" / config["model_revision"] / str(spec.rank)
-        attach(model, spec.condition, spec.rank, spec.gamma, spec.seed, cache)
-        state = load_checkpoint(
-            checkpoint, expected_metadata=metadata, expected_steps=settings["horizon"]
+        model, _ = attach(model, spec.condition, spec.rank, spec.gamma, spec.seed, cache)
+        load_checkpoint(
+            checkpoint, model, expected_metadata=metadata, expected_steps=settings["horizon"]
         )
-        load_adapter_state(model, state)
-        metadata["checkpoint_sha256"] = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
-    metadata["settings_sha256"] = hashlib.sha256(settings_path.read_bytes()).hexdigest()
     config["pad_id"] = tokenizer.pad_token_id
     rows, test_metadata = prepare_test(config, data)
     write_json(directory / "test-prepared.json", test_metadata)
@@ -149,11 +159,10 @@ def execute(args, next_budget):
     for rank in args.ranks:
         directory = args.directory / f"rank-{rank}"
         if args.command == "analyze":
-            analyze_fixed(directory, read_json(directory / "settings.json"), args.resamples)
+            analyze(directory, read_json(directory / "settings.json"), args.resamples)
             continue
         config = training_config(run_plan([rank])[0])
         prepared, examples = load_prepared(config, data, TRAINING_DATA, EVALUATION_DATA)
-        config = training_config(run_plan([rank])[0], examples["train"])
         settings = initialize(
             directory,
             config,
@@ -161,35 +170,23 @@ def execute(args, next_budget):
             examples,
             seeds=SEEDS,
             epoch_counts=MEASUREMENTS.epoch_counts,
-            script=__file__,
         )
-        if args.command in ("validate", "run"):
-            require_gpu()
-            validate_rank(
-                directory,
-                data,
-                config,
-                next_budget,
-                prepared_data=(prepared, examples),
-            )
         jobs = run_plan([rank], args.conditions, args.seeds)
         if args.command in ("train", "run"):
-            require_validation(directory, config, settings)
             require_gpu()
             for spec in jobs:
                 root = directory / "confirmation" / spec.name
                 if not finished(root):
-                    result = train_one(
-                        spec, examples, prepared, settings, data, root, next_budget()
+                    train_one(
+                        spec,
+                        examples,
+                        prepared,
+                        data,
+                        root,
+                        next_budget(),
+                        settings_path=directory / "settings.json",
                     )
-                    if not result.completed:
-                        raise BudgetExpired(
-                            f"{spec.name}: stopped at step {result.completed_steps}"
-                        )
         if args.command in ("test", "run"):
-            all_jobs = run_plan([rank])
-            if not all(finished(directory / "confirmation" / spec.name) for spec in all_jobs):
-                raise ValueError("all paired training runs must finish before test access")
             require_gpu()
             for spec in [RunSpec(rank, 0, "BASE", LEARNING_RATE, GAMMA), *jobs]:
                 root = (
@@ -199,11 +196,11 @@ def execute(args, next_budget):
                 )
                 if not finished(root):
                     checkpoint = (
-                        directory / "confirmation" / spec.name / "checkpoint.pt"
+                        latest_checkpoint(directory / "confirmation" / spec.name)
                         if spec.condition != "BASE"
                         else None
                     )
-                    result = test_one(
+                    test_one(
                         spec,
                         prepared,
                         settings,
@@ -213,17 +210,17 @@ def execute(args, next_budget):
                         checkpoint=checkpoint,
                         settings_path=directory / "settings.json",
                     )
-                    if not result.completed:
-                        raise BudgetExpired(f"{spec.name}: testing interrupted")
-        if args.command == "run":
-            analyze_fixed(directory, settings, args.resamples)
+        if (
+            args.command == "run"
+            and set(args.conditions) == set(CONDITIONS)
+            and set(args.seeds) == set(SEEDS)
+        ):
+            analyze(directory, settings, args.resamples)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "command", choices=("prepare", "validate", "train", "test", "analyze", "run")
-    )
+    parser.add_argument("command", choices=("prepare", "train", "test", "analyze", "run"))
     parser.add_argument("--ranks", type=int, nargs="+", default=[4, 8, 16, 32])
     parser.add_argument("--conditions", choices=CONDITIONS, nargs="+", default=list(CONDITIONS))
     parser.add_argument("--seeds", choices=SEEDS, type=int, nargs="+", default=list(SEEDS))
@@ -248,12 +245,14 @@ def main(argv=None):
             )
         )
         return 0
-    with session(args.directory, args.wall_hours) as next_budget:
-        try:
-            execute(args, next_budget)
-        except BudgetExpired as error:
-            print(error)
-            return 1
+    with stage_alerts(f"rank-sensitivity {args.command} ({args.directory.name})") as stage:
+        with session(args.directory, args.wall_hours) as next_budget:
+            try:
+                execute(args, next_budget)
+            except BudgetExpired as error:
+                print(error)
+                stage.outcome = "stopped at the allocation boundary"
+                return 1
     return 0
 
 

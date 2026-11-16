@@ -8,9 +8,10 @@ import pytest
 import torch
 from transformers import BatchEncoding
 
-from dora_spectral.engine.training import Budget
+from dora_spectral.data.gsm8k import encode_example, prompt
 from dora_spectral.evaluation import generate_responses
-from dora_spectral.tasks.gsm8k import encode_example, prompt, score_predictions
+from dora_spectral.measurements.gsm8k import score_predictions
+from dora_spectral.training import Budget
 
 
 class Generator(torch.nn.Module):
@@ -112,13 +113,14 @@ def test_evaluation_imports_without_training_or_adapter_dependencies():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
-        names = ('peft', 'transformers', 'dora_spectral.engine.training',
-                 'dora_spectral.adapters', 'dora_spectral.workflows')
+        names = ('dora_spectral.training',
+                 'dora_spectral.adapters', 'dora_spectral.runs')
         if any(fullname == name or fullname.startswith(name + '.') for name in names):
             raise AssertionError(fullname)
 sys.meta_path.insert(0, Block())
 from dora_spectral.evaluation import target_loss, token_count, answer_nll, generate_responses
 assert all(callable(f) for f in (target_loss, token_count, answer_nll, generate_responses))
+assert "peft" not in sys.modules
 """
     # Allow posix_spawn instead of forking initialized native thread pools.
     result = subprocess.run(

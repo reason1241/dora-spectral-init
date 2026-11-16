@@ -36,7 +36,7 @@ investigation. Its cited `runs/legacy-pilot-source.tar.gz` is absent locally.
 Those numbers are historical and do not establish behavior of the current code.
 
 No historical reports or raw evidence were moved or deleted in this output migration.
-Archive tooling is documented in [outputs](OUTPUTS.md). Before deleting any originals,
+The current evidence export is documented in [outputs](OUTPUTS.md). Before deleting any originals,
 locate the raw evidence and checkpoints, inventory completion/failures/selections,
 store an archive in durable team storage, and verify a restore.
 
@@ -77,38 +77,23 @@ notification-credentials file, if present, is not part of the tracked cleanup.
 
 ## Offline analysis
 
-Historical studies use `study.json`, selections, confirmation summaries,
-predictions, measurements, diagnostics, and ledgers. They have a separate analysis
-entry point from the new Python experiments:
+The existing historical report files are retained. To regenerate them, use the last
+revision containing their separate reader and analysis command:
+`4425de463c8f6cc96e5c6bf932dab46063e2c5d3`.
+
+For example, create a separate checkout of that revision, install its dependencies,
+and run its documented command with the historical report directory as input:
 
 ```bash
 .venv/bin/python -m dora_spectral.reporting.analysis \
-  --directory reports/mchoi345/study-main \
-  --output outputs/historical-analysis/study-main \
+  --directory /absolute/path/to/reports/mchoi345/study-main \
+  --output /absolute/path/to/outputs/historical-analysis/study-main \
   --resamples 10000 --two-way
 ```
 
-An explicit new `--output` destination preserves the original report tree. Without
-it, analysis uses the existing report-analysis destination, as the earlier command
-did. `--two-way` adds paired seed/question bootstrap intervals; seed and question
-intervals are always reported.
-
-Analysis imports NumPy, SciPy, Matplotlib, and PyYAML for the saved YAML config copy.
-It does not import Torch, Transformers, PEFT, dataset loading, training, or study
-execution. Saved config copies, frozen identities, selections, test provenance and
-versions, full shared settings, question pairing, strict answer scoring, and runtime
-ledger definitions are checked against the saved evidence, not current training
-code or installed model-library versions. No checkpoint or base model is required.
-
-The read-only reader is `reporting/historical.py`; charts and tables remain in
-`reporting/analysis.py`. The new experiments continue to use their own report paths.
-
-Migration verification reproduced all eight local studies against a pre-extraction
-baseline with 100 bootstrap resamples and two-way intervals. Summary values matched
-apart from the updated analysis-source fingerprint, and every generated CSV/PNG
-matched byte for byte. Both runs wrote only to temporary destinations; the original
-reports were unchanged. The smaller resample count was for implementation comparison;
-the command above retains the normal 10,000-resample reporting setting.
+The current reporting command serves the Python rank-sensitivity and MetaMathQA
+experiments. Historical execution and reporting remain recoverable through Git;
+the current package does not maintain a second reporting format.
 
 ## Retired execution modules
 
@@ -123,14 +108,4 @@ Use this as a reference for the removed implementation. Actual historical resume
 requires the study's recorded source and environment, as described above; this
 revision does not replace that identity.
 
-The current tree retains generic tracking/measurement functions, training,
-checkpoint handling, GPU validation, and the independent historical reader/reporter.
-Original reports and evidence are unchanged. The YAML files under `configs/` remain
-as reference recipes; `configs/experiment.yaml` is also the default input to the
-standalone validation CLI. Python experiments pass their prepared data and settings
-to validation directly. Historical report readers still check saved YAML copies.
-
-Existing output/checkpoint compatibility checks continue to require matching
-execution fingerprints. Removing source files changes those fingerprints even
-when the numerical implementation is preserved; use the original code for an
-already frozen run rather than editing its saved identity.
+The current tree uses schema 4 Python recipes, compact PEFT checkpoints and one reporting format. Historical YAML recipes, validation/diagnostic applications, source fingerprints and historical report readers are recoverable from Git. Original reports and evidence are unchanged. Resume historical runs with their recorded source/environment rather than editing their saved identity.

@@ -4,6 +4,7 @@ import copy
 
 import pytest
 import torch
+from peft.tuners._buffer_dict import BufferDict
 from peft.tuners.lora.layer import Linear
 from reference import ControlledLinear
 from torch import nn
@@ -22,8 +23,8 @@ def test_controlled_forward_and_gradients_match_reference(rule, initialization):
     actual = make_adapter(base, rule, rank=3, seed=7)
     a = actual.lora_A["default"].weight
     b = actual.lora_B["default"].weight
-    actual.register_buffer("initial_A", reference.A.detach().clone())
-    actual.register_buffer("initial_B", reference.B.detach().clone())
+    actual.lora_initial_A = BufferDict({"default": reference.A.detach().clone()}, persistent=True)
+    actual.lora_initial_B = BufferDict({"default": reference.B.detach().clone()}, persistent=True)
     actual.lora_variant["default"] = ControlledVariant(rule)
     with torch.no_grad():
         # Compare after leaving initialization; zero-update tests miss gradient bugs.

@@ -62,7 +62,7 @@ Run the tests:
 
 The tests exercise initialization, gradients, PEFT parity, BF16 starting outputs,
 checkpoint resume, masking, and scoring using small CPU models.
-Use the [run guide](RUN_STUDY.md) to prepare, validate, and execute the Python
+Use the [run guide](RUN_STUDY.md) to prepare and execute the Python
 experiments in an allocated GPU session. The [experiment guides](../experiments/README.md)
 describe pinned datasets, measurement schedules, and test eligibility.
 
@@ -80,3 +80,12 @@ uv sync --locked --extra cuda --extra models --extra analysis --group notebooks
 ```
 
 Notebook dependencies are not installed by the standard setup command.
+
+## Analysis only
+
+```bash
+uv sync --locked --extra analysis
+.venv/bin/python -m dora_spectral.reporting reports/team/metamathqa-v4
+```
+
+This installs no model/training libraries. Install the models and CPU/CUDA extras to run training tests.

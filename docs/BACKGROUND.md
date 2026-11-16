@@ -2,7 +2,7 @@
 
 This guide explains the ideas needed to read our [proposal](../README.md) and [test plan](TEST_PLAN.md). It assumes basic familiarity with vectors, matrices, and gradients. Paper links point to specific versions and sections; the reference IDs match the test plan. Literature coverage is through **2026-10-11**; the [literature audit](../references/LITERATURE_REVIEW.md) records the evidence and its limits.
 
-**Our primary question:** after separately tuning learning rate and initialization scale, does DoRA amplify, attenuate, or reverse the spectral benefit relative to additive adaptation? **Secondary:** does the answer depend on differentiating through the normalization denominator?
+**Our primary question:** with matched initial spectra at fixed gamma 1 and separately tuned learning rates, does DoRA amplify, attenuate, or reverse the spectral benefit relative to additive adaptation? **Secondary:** does the answer depend on differentiating through the normalization denominator?
 
 The central idea is that **identical starting predictions do not imply identical learning behavior**. Two adapters can initially reconstruct the same pretrained weights while their trainable factors transform gradients differently. DoRA adds another choice: whether gradients pass through its normalization denominator.
 
@@ -225,7 +225,7 @@ At initialization, all our conditions share $Z_0$, $m_0$, and the starting predi
 
 A radial difference in a direct update to $z$ disappears to first order after normalization. However, we update low-rank factors, whose transformations can turn that difference into a change in effective direction. AdamW further changes the relationship between raw gradients and weight steps.
 
-This makes the interaction plausible; it does not predict its sign or guarantee an accuracy benefit. “Exact” identifies the derivative of the normalized function, not an empirical performance ranking. Our diagnostics must compare actual effective weight steps and predictions.
+This makes the interaction plausible; it does not predict its sign or guarantee an accuracy benefit. “Exact” identifies the derivative of the normalized function, not an empirical performance ranking. Our tests compare the intended derivatives; outcome comparisons measure their effect on predictions.
 
 For implementation context, the saved [PEFT source snapshot](../references/metadata/peft_dora_source_snapshot.py) detaches both the adapter contribution used to compute the norm and the final norm. Enabling `use_dora=True` alone therefore does not establish an exact variant. The detailed checks are in [TEST_PLAN.md, Sections 4 and 6](TEST_PLAN.md#4-exact-definitions-of-the-experimental-conditions).
 
@@ -303,7 +303,7 @@ Track the correct notion of movement:
 | $\lVert W_{eff,t+1}-W_{eff,t}\rVert_F$ | Size of one effective weight step |
 | Angle between effective rows | Directional movement, complementing magnitude |
 
-Independently tuned conditions may select different $\gamma$ values. Their final comparison measures best-over-scale performance under our search protocol, not equal selected magnitudes. Fixed-$\gamma$ comparisons with separately selected LRs address equal starting spectra; shared $(\gamma,\eta)$ probes address local mechanisms. Fresh-seed fixed-scale confirmation is separately budgeted. At $\gamma=1$, the spectral additive arm uses the PiSSA initialization construction; comparing those confirmed spectral arms to L0/D0 addresses the native-initialization practical question.
+The current study fixes $\gamma=1$ and tunes learning rates per condition. Initial factor spectra are equal across matched arms, while effective magnitudes may evolve differently during training. At $\gamma=1$, the spectral additive arm uses the PiSSA initialization construction. Attached versus detached DoRA is required scope; secondary refers to the inferential ordering of I, not optional arms. Historical gamma searches estimate a different, best-over-scale quantity and are not pooled with this protocol.
 
 Repeat every condition with fresh, paired seed blocks and report uncertainty. A wide interval containing zero is inconclusive. The plan's 2-percentage-point practical margin is a proposed decision threshold, not a published effect size or an observed result.
 

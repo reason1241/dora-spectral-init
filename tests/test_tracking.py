@@ -1,24 +1,24 @@
 import copy
 import json
 import random
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import torch
-from support import tiny_model
+from support import saved_run, tiny_model, tiny_tokenizer
 
+from dora_spectral import measurements as gsm8k_evaluation
 from dora_spectral.adapters.model import attach
-from dora_spectral.engine.training import Budget, BudgetExpired, train, write_json
+from dora_spectral.common.io import write_json
 from dora_spectral.evaluation import evaluation_state
-from dora_spectral.workflows import gsm8k_evaluation
-from dora_spectral.workflows.runs import Measurements
+from dora_spectral.measurements.gsm8k import Measurements
+from dora_spectral.training import Budget, BudgetExpired, latest_checkpoint, train
 
 
 @pytest.fixture
 def setup(monkeypatch):
     model = tiny_model()
-    attach(model, "D-R", rank=2, gamma=1, seed=2)
+    model, _ = attach(model, "D-R", rank=2, gamma=1, seed=2)
     rows = [
         {"id": 0, "input_ids": [1, 2, 3, 4], "labels": [-100, -100, 3, 4]},
         {"id": 1, "input_ids": [2, 3, 4], "labels": [-100, 3, 4]},
@@ -41,7 +41,7 @@ def setup(monkeypatch):
             {"id": row["id"], "correct": True, "truncated": False, "parsed": "1"} for row in subset
         ]
         write_json(directory / "predictions.json", predictions)
-        return {"accuracy": 100, "count": len(subset), "seconds": 1}
+        return {"accuracy": 100, "count": len(subset), "decoding": {"do_sample": False}}
 
     monkeypatch.setattr(gsm8k_evaluation, "evaluate_gsm8k", generate)
     return model, rows, config, {"condition": "D-R", "seed": 0}
@@ -49,15 +49,15 @@ def setup(monkeypatch):
 
 def train_measured(model, tokenizer, rows, config, root, metadata):
     budget = Budget(1000)
-    steps, evaluate = gsm8k_evaluation.development_evaluator(
+    measurements = Measurements(
+        loss_steps=(0, 1, 2, "final"), loss_examples=2, epoch_counts=(2, 2, 2)
+    )
+    steps, evaluate = gsm8k_evaluation.evaluation_callback(
         model,
         tokenizer,
-        rows,
-        rows,
+        datasets={"gsm8k": rows},
+        plan=measurements.plan(1, 3, rows),
         config=config,
-        measurements=Measurements(
-            loss_steps=(0, 1, 2, "final"), loss_examples=2, epoch_counts=(2, 2, 2)
-        ),
         directory=root,
         budget=budget,
         device="cpu",
@@ -74,14 +74,26 @@ def train_measured(model, tokenizer, rows, config, root, metadata):
         "cpu",
         evaluation_steps=steps,
         evaluate=evaluate,
+        tokenizer=tokenizer,
     )
 
 
 def test_measurements_leave_training_and_schedule_unchanged(setup, tmp_path, monkeypatch):
     model, rows, config, metadata = setup
     measured = copy.deepcopy(model)
-    tokenizer = SimpleNamespace(padding_side="right")
-    train(model, rows, config, 0, 3, tmp_path / "plain", Budget(1000), metadata, "cpu")
+    tokenizer = tiny_tokenizer()
+    train(
+        model,
+        rows,
+        config,
+        0,
+        3,
+        tmp_path / "plain",
+        Budget(1000),
+        metadata,
+        "cpu",
+        tokenizer=tiny_tokenizer(),
+    )
     optimizer_factory = torch.optim.AdamW
     optimizers = []
 
@@ -95,20 +107,22 @@ def test_measurements_leave_training_and_schedule_unchanged(setup, tmp_path, mon
     train_measured(measured, tokenizer, rows, config, root, metadata)
     for left, right in zip(model.parameters(), measured.parameters(), strict=True):
         torch.testing.assert_close(left, right, atol=0, rtol=0)
-    plain = [
-        json.loads(line) for line in (tmp_path / "plain/training.jsonl").read_text().splitlines()
+    plain = json.loads((tmp_path / "plain/trainer_state.json").read_text())["log_history"]
+    tracked = json.loads((root / "trainer_state.json").read_text())["log_history"]
+    assert [r["learning_rate"] for r in tracked if "loss" in r] == [
+        r["learning_rate"] for r in plain if "loss" in r
     ]
-    tracked = [json.loads(line) for line in (root / "training.jsonl").read_text().splitlines()]
-    assert [r["lr"] for r in tracked] == [r["lr"] for r in plain]
     for step in range(4):
-        record = json.loads((root / f"tracking/step-{step}/loss.json").read_text())
+        record = json.loads(
+            (root / f"measurements/gsm8k-development-loss/step-{step}/metrics.json").read_text()
+        )
         assert record["cumulative_examples"] == step * 2
-        assert record["cumulative_supervised_tokens"] == step * 4
+        assert record["cumulative_input_tokens"] == step * 7
         assert record["example_ids"] == [0, 1]
     assert tokenizer.padding_side == "right"
     assert len(optimizers) == 1
-    plain_state = torch.load(tmp_path / "plain/checkpoint.pt", weights_only=False)
-    tracked_state = torch.load(root / "checkpoint.pt", weights_only=False)
+    plain_state = saved_run(tmp_path / "plain")
+    tracked_state = saved_run(root)
     torch.testing.assert_close(plain_state["optimizer"], tracked_state["optimizer"], atol=0, rtol=0)
 
 
@@ -116,7 +130,7 @@ def test_evaluation_restores_state_even_on_error(setup):
     model, _, _, _ = setup
     model.train()
     model.config.use_cache = False
-    tokenizer = SimpleNamespace(padding_side="right")
+    tokenizer = tiny_tokenizer()
     torch_state, python_state, numpy_state = (
         torch.get_rng_state(),
         random.getstate(),
@@ -144,7 +158,18 @@ def test_resume_retries_measurement_without_repeating_updates(
 ):
     model, rows, config, metadata = setup
     reference = copy.deepcopy(model)
-    train(reference, rows, config, 0, 3, tmp_path / "plain", Budget(1000), metadata, "cpu")
+    train(
+        reference,
+        rows,
+        config,
+        0,
+        3,
+        tmp_path / "plain",
+        Budget(1000),
+        metadata,
+        "cpu",
+        tokenizer=tiny_tokenizer(),
+    )
     original = gsm8k_evaluation.answer_nll
     calls = 0
 
@@ -157,51 +182,29 @@ def test_resume_retries_measurement_without_repeating_updates(
         return original(*args, **kwargs)
 
     monkeypatch.setattr(gsm8k_evaluation, "answer_nll", interrupted)
-    tokenizer = SimpleNamespace(padding_side="right")
+    tokenizer = tiny_tokenizer()
     root = tmp_path / "resume"
     with pytest.raises(failure):
         train_measured(model, tokenizer, rows, config, root, metadata)
     interrupted_step = interrupted_call - 1
-    checkpoint = torch.load(root / "checkpoint.pt", weights_only=False)
-    assert checkpoint["step"] == interrupted_step
-    assert not (root / f"tracking/step-{interrupted_step}/loss.json").exists()
+    checkpoint = latest_checkpoint(root)
+    assert (saved_run(root)["step"] if checkpoint else 0) == interrupted_step
+    assert not (
+        root / f"measurements/gsm8k-development-loss/step-{interrupted_step}/metrics.json"
+    ).exists()
     train_measured(model, tokenizer, rows, config, root, metadata)
-    assert len((root / "training.jsonl").read_text().splitlines()) == 3
+    assert (
+        len(
+            [
+                r
+                for r in json.loads((root / "trainer_state.json").read_text())["log_history"]
+                if "loss" in r
+            ]
+        )
+        == 3
+    )
     for left, right in zip(reference.parameters(), model.parameters(), strict=True):
         torch.testing.assert_close(left, right, atol=0, rtol=0)
-    (root / "tracking/step-0/loss.json").unlink()
-    with pytest.raises(ValueError, match="missing loss measurement"):
+    (root / "measurements/gsm8k-development-loss/step-0/metrics.json").unlink()
+    with pytest.raises(ValueError, match="missing gsm8k-development-loss"):
         train_measured(model, tokenizer, rows, config, root, metadata)
-
-
-def test_endpoint_reuses_predictions_and_loss(setup, tmp_path, monkeypatch):
-    model, rows, config, _ = setup
-    config = dict(config, epochs=1)
-
-    def unexpected(*args, **kwargs):
-        pytest.fail("endpoint should reuse its evaluation")
-
-    monkeypatch.setattr(gsm8k_evaluation, "answer_nll", unexpected)
-    monkeypatch.setattr(gsm8k_evaluation, "evaluate_gsm8k", unexpected)
-    write_json(
-        tmp_path / "development-step-1/metrics.json",
-        {"answer_nll": 0.5, "answer_nll_seconds": 1, "seconds": 2},
-    )
-    _, measure = gsm8k_evaluation.development_evaluator(
-        model,
-        SimpleNamespace(padding_side="right"),
-        rows,
-        rows,
-        config=config,
-        measurements=Measurements(loss_steps=("final",), loss_examples=2, epoch_counts=(2,)),
-        directory=tmp_path,
-        budget=Budget(1000),
-        device="cpu",
-    )
-    for _ in range(2):
-        measure(1, {"cumulative_examples": 6})
-    result = json.loads((tmp_path / "tracking/step-1/loss.json").read_text())
-    assert result["answer_nll"] == 0.5
-    assert result["evaluation_seconds"] == 1
-    assert result["example_ids"] == [0, 1]
-    assert result["cumulative_examples"] == 6

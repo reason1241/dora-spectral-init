@@ -4,7 +4,7 @@ import hashlib
 import random
 from collections import defaultdict
 
-from dora_spectral.engine.data import encode_completion
+from dora_spectral.data.batching import encode_completion
 
 
 def question_key(text):

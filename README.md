@@ -11,18 +11,24 @@ uv sync --locked --extra cpu --extra models --extra analysis
 
 See [setup](docs/SETUP.md) for installation and
 [background](docs/BACKGROUND.md) for the mathematics. Start new runs with the
-Python experiments below. Their resolved settings, data, checkpoints, measurements,
-and analysis live together under `outputs/`. Shareable evidence and charts are
-automatically exported to tracked `reports/<user>/` for committing and sharing.
-See [outputs and archives](docs/OUTPUTS.md)
-for saving and restoring results, and the [source map](src/dora_spectral/README.md)
+Python experiments below. Training uses Hugging Face Trainer. Their resolved settings, data, checkpoints, measurements,
+and analysis live together under `outputs/`. Generate analysis and explicitly copy
+shareable evidence to `reports/` when ready:
+
+```bash
+.venv/bin/python -m dora_spectral.reporting outputs/metamathqa-v4
+.venv/bin/python -m dora_spectral.reporting.export outputs/metamathqa-v4 reports/bryan/metamathqa
+```
+
+See [outputs and shared reports](docs/OUTPUTS.md)
+for sharing and resuming results, and the [source map](src/dora_spectral/README.md)
 for module responsibilities.
 
 For the fixed-setting rank comparison, use the Python experiment:
 
 ```bash
 .venv/bin/python -m experiments.rank_sensitivity run --ranks 4 8 16 32 \
-  --directory outputs/rank-sensitivity --wall-hours 16
+  --directory outputs/ranks-v4 --wall-hours 16
 ```
 
 Add `--dry-run` to list its paired runs. The experiment uses A-S/A-R/D-S/D-R,
@@ -40,13 +46,12 @@ Historical measurements remain in [reports](reports); the
 [historical inventory](docs/HISTORICAL_RESULTS.md) records their availability.
 Use the [run guide](docs/RUN_STUDY.md) for current commands. The historical
 inventory records how to recover the retired launchers and their instructions
-from Git. Historical reports have a standalone
-[analysis command](docs/HISTORICAL_RESULTS.md#offline-analysis). Original execution
-code is recoverable from the recorded Git revisions.
+from Git. Historical report generation and execution are recoverable from the
+[recorded Git revisions](docs/HISTORICAL_RESULTS.md#offline-analysis).
 
 ## 1. Problem Statement
 
-LoRA is usually initialized randomly, while spectral methods initialize from singular directions of the pretrained weight matrix. However, spectral initialization changes both the update direction and potentially its scale, while DoRA changes how those updates are trained. An observed improvement could therefore come from pretrained structure, update scale, or the gradient rule. We test whether spectral initialization remains advantageous after independently tuning scale and learning rate, and whether that advantage differs between additive adaptation and DoRA. Exact versus detached DoRA is a secondary comparison.
+LoRA is usually initialized randomly, while spectral methods initialize from singular directions of the pretrained weight matrix. However, spectral initialization changes both the update direction and potentially its scale, while DoRA changes how those updates are trained. An observed improvement could therefore come from pretrained structure, update scale, or the gradient rule. We test whether spectral initialization remains advantageous with matched initial factor spectra and independently tuned learning rates, and whether that advantage differs between additive adaptation and DoRA. Attached versus detached DoRA is required; its interaction remains secondary in the inferential hierarchy.
 
 ## 2. State-of-the-Art and Gap
 
@@ -62,11 +67,11 @@ LoRA is usually initialized randomly, while spectral methods initialize from sin
 
 ## 4. Solution Direction
 
-**Controls.** The comparison will include additive LoRA, detached DoRA, and exact DoRA, each with principal-SVD or random-orthonormal initialization. After matching factor singular values and subtracting initial adapter products from the frozen weights, we will initialize DoRA magnitudes to preserve the same starting outputs. Adapter dropout will be disabled, and other settings will remain fixed. Checks on small models will verify outputs and gradients. The additive branches will use matched nonzero initialization rather than standard zero-factor LoRA initialization. Ordinary zero-factor LoRA and detached DoRA provide practical references. Initial spectra match at a shared scale; independently selected scales and later effective steps may differ.
+**Controls.** The comparison will include additive LoRA, detached DoRA, and exact DoRA, each with principal-SVD or random-orthonormal initialization. After matching factor singular values and cancelling initial adapter products with frozen factors, we will initialize DoRA magnitudes to preserve the same starting outputs. Adapter dropout will be disabled, and other settings will remain fixed. Checks on small models will verify outputs and gradients. The additive branches will use matched nonzero initialization rather than standard zero-factor LoRA initialization. Ordinary zero-factor LoRA and detached DoRA provide practical references. Initial spectra match at gamma 1; later effective steps may differ.
 
-**Experiments.** Start with Qwen2.5-1.5B base, GSM8K SFT, and rank-16 query/value adapters, subject to a measured pilot and runtime forecast. The initial 100-hour estimate is advisory. Tune each condition with equal search effort using development data, then confirm every prespecified condition on fresh paired seeds, including unfavorable outcomes. Report the best-over-scale comparison separately from fixed-scale comparisons. A funded extension confirms the $\gamma=1$ PiSSA-construction arms and matched random controls with their own LR selection; ordinary baselines alone do not turn rescaled spectral arms into a native PiSSA comparison.
+**Experiments.** The current tuned study trains on 100K retained MetaMathQA examples and evaluates on GSM8K, using Qwen2.5-1.5B and rank-16 query/value adapters. All eight conditions receive the same LR search effort and six fresh paired confirmation seeds. Gamma is fixed at 1. A separate fixed-setting GSM8K rank experiment remains available. The [current protocol](experiments/METAMATHQA.md) declares the data, tuning and measurement policy; historical scale-search studies are recorded separately.
 
-**Measurements.** Evaluation will cover held-out task performance with seed-level uncertainty, accuracy-versus-step curves, effective weight-update norms, angular movement, peak GPU memory usage, and runtime. Comparisons of exact and detached updates at shared states and batches, including equal-norm step diagnostics, will help explain any performance differences. Report $J$ as primary and $I$ as secondary.
+**Measurements.** Report held-out accuracy/NLL, paired-seed uncertainty, development curves by completed optimizer step and input tokens, and LR selection outcomes. Report the S-minus-R gaps for additive, detached and attached rules, J as primary, the direct attached-minus-detached differences and I as secondary. Numerical tests verify attached/detached gradients against independent dense references. Optional movement/counterfactual dashboards are outside the core report. A real-GPU pilot must establish memory and runtime before the full study is scheduled.
 
 ## References
 

@@ -7,8 +7,8 @@
 | `tasks/gsm8k.py` | GSM8K splits, formatting, encoding, scoring, and task evaluation. |
 | `models.py`, `evaluation.py` | Explicit model/tokenizer loading; task-independent NLL and generation. |
 | `workflows/` | `config.py`: search ranges and measurement schedules. `experiment.py`: prepare data and execute one run. `study.py`: staged search, selection, confirmation, and test access. `validation.py`: model and numerical correctness gates. |
-| `reporting/` | `export.py`: export run evidence and environment metadata. `analysis.py`: paired statistics and study reports. `curves.py`: learning-curve tables and plots. |
-| `common/` | `streams.py`: deterministic random streams. `numerics.py`: numerical comparison helpers. `provenance.py`: recursive package-source fingerprints. |
+| `reporting/` | `export.py`: export run evidence and environment metadata. `statistics.py`: pure paired comparisons and intervals. `results.py`: prediction validation and saved-result readers. `analysis.py`: study checks and report generation. `curves.py`: learning-curve tables and plots. |
+| `common/` | `conditions.py`: shared condition names and validation. `streams.py`: deterministic random streams. `numerics.py`: numerical comparison helpers. `provenance.py`: recursive package-source fingerprints. |
 
 The study workflow schedules individual experiments. Experiments assemble adapters and invoke
 the training engine, which records diagnostics and evaluation results. Reporting exports the

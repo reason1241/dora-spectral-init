@@ -1,20 +1,20 @@
-"""Paired-seed inference, paired-item bootstrap, CSV tables, and scientific figures."""
+"""Validate completed studies and produce CSV tables, reports, and figures."""
 
 import csv
 import importlib.metadata
 import json
 import math
-from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
 
 from dora_spectral.reporting.curves import learning_curve_rows, plot_learning_curves
 from dora_spectral.reporting.export import report_directory
+from dora_spectral.reporting.results import load_test_results
+from dora_spectral.reporting.statistics import summarize_contrasts
 from dora_spectral.tasks.gsm8k import parse_answer
-from dora_spectral.workflows.config import condition_settings, study_mode
+from dora_spectral.workflows.config import study_mode
 from dora_spectral.workflows.study import (
-    CONDITIONS,
     CONTROLLED,
     complete,
     read_json,
@@ -28,117 +28,6 @@ from dora_spectral.workflows.study import (
 )
 
 
-def contrast_arrays(correct, conditions=CONDITIONS):
-    values = {condition: correct[:, index, :] for index, condition in enumerate(conditions)}
-    gaps = {
-        rule: values[f"{rule}-S"] - values[f"{rule}-R"]
-        for rule in ("A", "D", "E")
-        if {f"{rule}-S", f"{rule}-R"}.issubset(values)
-    }
-    result = {f"delta_{rule}": gaps[rule] for rule in ("A", "D") if rule in gaps}
-    if {"A", "D"}.issubset(gaps):
-        result["J"] = gaps["D"] - gaps["A"]
-    if "E" in gaps:
-        result["delta_E"] = gaps["E"]
-        if "D" in gaps:
-            result["I"] = gaps["E"] - gaps["D"]
-        if "A" in gaps:
-            result["exact_vs_additive"] = gaps["E"] - gaps["A"]
-    return result
-
-
-def interval_interpretation(lower, upper, margin):
-    if lower > margin or upper < -margin:
-        return "practically meaningful interaction"
-    if lower > -margin and upper < margin:
-        return "practically small in this setting"
-    if lower > 0 or upper < 0:
-        return "detectable; practical size uncertain"
-    return "inconclusive"
-
-
-def summarize_contrasts(
-    correct, margin=2, resamples=10000, seed=722, two_way=False, conditions=CONDITIONS
-):
-    from scipy.stats import t
-
-    conditions = condition_settings({"conditions": list(conditions)})
-    if (
-        correct.ndim != 3
-        or correct.shape[0] < 3
-        or correct.shape[1] != len(conditions)
-        or correct.shape[2] == 0
-    ):
-        raise ValueError(
-            "need at least three complete paired seed blocks and the configured conditions"
-        )
-    if (
-        not np.isin(correct, [0, 1]).all()
-        or not math.isfinite(margin)
-        or margin <= 0
-        or resamples < 100
-    ):
-        raise ValueError("invalid outcomes, margin, or bootstrap count")
-    contrasts = contrast_arrays(correct.astype(np.float64), conditions)
-    if not contrasts:
-        return {}
-    rng = np.random.default_rng(seed)
-    seed_rng = np.random.default_rng(seed + 1)
-    names = list(contrasts)
-    per_question = np.stack([contrasts[name].mean(axis=0) for name in names])
-    item_samples = np.empty((len(names), resamples))
-    two_samples = np.empty_like(item_samples) if two_way else None
-    for start in range(0, resamples, 128):
-        stop = min(resamples, start + 128)
-        questions = rng.integers(0, correct.shape[2], size=(stop - start, correct.shape[2]))
-        item_samples[:, start:stop] = per_question[:, questions].mean(axis=-1) * 100
-        if two_way:
-            for offset, question_ids in enumerate(questions):
-                seeds = seed_rng.integers(0, correct.shape[0], size=correct.shape[0])
-                for index, name in enumerate(names):
-                    two_samples[index, start + offset] = (
-                        contrasts[name][seeds][:, question_ids].mean() * 100
-                    )
-    result = {}
-    critical = float(t.ppf(0.975, correct.shape[0] - 1))
-    for index, name in enumerate(names):
-        seed_values = contrasts[name].mean(axis=1) * 100
-        mean, sd = float(seed_values.mean()), float(seed_values.std(ddof=1))
-        half_width = critical * sd / math.sqrt(len(seed_values))
-        lower, upper = mean - half_width, mean + half_width
-        result[name] = {
-            "mean_pp": mean,
-            "seed_sd_pp": sd,
-            "seed_values_pp": seed_values.tolist(),
-            "paired_seed_t_95_pp": [lower, upper],
-            "paired_question_bootstrap_95_pp": np.quantile(
-                item_samples[index], [0.025, 0.975]
-            ).tolist(),
-            "interpretation": interval_interpretation(lower, upper, margin),
-            "primary": name == "J",
-        }
-        if two_way:
-            result[name]["two_way_bootstrap_95_pp"] = np.quantile(
-                two_samples[index], [0.025, 0.975]
-            ).tolist()
-    return result
-
-
-def validated_predictions(path):
-    rows = read_json(path)
-    if len(rows) != 1319 or [row["id"] for row in rows] != list(range(1319)):
-        raise ValueError(f"need every official-test question in order: {path}")
-    for row in rows:
-        reference = Fraction(row["reference_answer"])
-        parsed = parse_answer(row["text"])
-        expected = not row["truncated"] and parsed is not None and parsed == reference
-        if type(row["correct"]) is not bool or row["correct"] != expected:
-            raise ValueError(
-                f"saved correctness does not match strict scoring: {path}, id {row['id']}"
-            )
-    return rows
-
-
 def load_confirmed(directory, manifest):
     selected = read_json(directory / "selection.json")
     if selected["study_sha256"] != sha(directory / "study.json"):
@@ -149,56 +38,14 @@ def load_confirmed(directory, manifest):
     for specification in test_jobs(directory, manifest):
         if not complete(directory, manifest, specification, verify=True):
             raise ValueError("every locked test result must be complete before analysis")
-    baseline = validated_predictions(directory / "test/BASE/predictions.json")
-    signature = [(row["id"], row["question_sha256"], row["reference_answer"]) for row in baseline]
-    correct = []
-    table = []
-    for seed in manifest["confirmation_seeds"]:
-        block = []
-        for condition in study_conditions(manifest):
-            path = directory / f"test/{condition}-s{seed}"
-            metadata, metrics = read_json(path / "run.json"), read_json(path / "metrics.json")
-            if (
-                metadata["source_sha256"] != manifest["source_sha256"]
-                or metadata["data_sha256"] != manifest["data_sha256"]
-                or metadata["selection_sha256"] != sha(directory / "selection.json")
-            ):
-                raise ValueError(f"test provenance mismatch: {path}")
-            winner = selected["winners"][condition]
-            if (
-                metadata["condition"] != condition
-                or metadata["seed"] != seed
-                or any(metadata["config"][key] != winner[key] for key in ("learning_rate", "gamma"))
-            ):
-                raise ValueError(f"test configuration differs from locked winner: {path}")
-            predictions = validated_predictions(path / "predictions.json")
-            if [
-                (row["id"], row["question_sha256"], row["reference_answer"]) for row in predictions
-            ] != signature:
-                raise ValueError("question/reference pairing differs across conditions")
-            outcomes = np.array([row["correct"] for row in predictions], dtype=float)
-            if metrics["count"] != 1319 or abs(outcomes.mean() * 100 - metrics["accuracy"]) > 1e-9:
-                raise ValueError(f"metrics disagree with test predictions: {path}")
-            block.append(outcomes)
-            training = read_json(
-                directory / f"confirmation/{condition}-s{seed}/training-summary.json"
-            )
-            table.append(
-                {
-                    "condition": condition,
-                    "seed": seed,
-                    "rank": manifest["config"]["rank"],
-                    "learning_rate": winner["learning_rate"],
-                    "gamma": winner["gamma"],
-                    "accuracy": metrics["accuracy"],
-                    "answer_nll": metrics["answer_nll"],
-                    "training_seconds": training["seconds"],
-                    "test_generation_seconds": metrics["seconds"],
-                    "peak_reserved_GiB": training["peak_reserved_bytes"] / 2**30,
-                }
-            )
-        correct.append(block)
-    return np.asarray(correct), table, selected
+    return load_test_results(
+        directory,
+        manifest,
+        selected,
+        study_conditions(manifest),
+        parse_answer=parse_answer,
+        expected_ids=range(1319),
+    )
 
 
 def write_csv(path, rows, fields=None):

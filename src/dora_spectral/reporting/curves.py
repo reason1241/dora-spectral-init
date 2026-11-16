@@ -120,7 +120,7 @@ def learning_curve_rows(directory, manifest, selected):
     return sorted(rows, key=lambda row: (row["condition"], row["seed"], row["metric"], row["step"]))
 
 
-def plot_learning_curves(rows, output, comparison):
+def plot_learning_curves(rows, output, comparison, metrics=("accuracy", "answer_nll")):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -130,8 +130,11 @@ def plot_learning_curves(rows, output, comparison):
     if rows and all(row["cumulative_supervised_tokens"] is not None for row in rows):
         axes_to_plot["tokens"] = "cumulative_supervised_tokens"
     for filename, horizontal in axes_to_plot.items():
-        figure, axes = plt.subplots(1, 2, figsize=(12, 4), constrained_layout=True)
-        for axis, metric in zip(axes, ("accuracy", "answer_nll"), strict=True):
+        figure, array = plt.subplots(
+            1, len(metrics), figsize=(6 * len(metrics), 4), constrained_layout=True, squeeze=False
+        )
+        axes = list(array.flat)
+        for axis, metric in zip(axes, metrics, strict=True):
             colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
             for index, condition in enumerate(sorted({row["condition"] for row in rows})):
                 values = [r for r in rows if r["condition"] == condition and r["metric"] == metric]
@@ -180,7 +183,7 @@ def plot_learning_curves(rows, output, comparison):
                 if metric == "accuracy"
                 else "Development answer NLL",
             )
-        axes[1].legend(fontsize=6, ncol=2)
+        axes[-1].legend(fontsize=6, ncol=2)
         rank = rows[0]["rank"] if rows else "unknown"
         figure.suptitle(f"Rank {rank}; {comparison}. Thin lines: seeds; band: ±1 seed SD")
         figure.savefig(output / f"learning-curves-{filename}.png")

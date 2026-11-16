@@ -288,6 +288,7 @@ def test_gpu_validation_receives_both_prepared_sources(prepared, tmp_path, monke
     seen = []
 
     def validate(args, config, *, budget, prepared_data):
+        assert args.overfit_steps == 300
         seen.append(prepared_data)
         write_json(args.directory / "validation.json", {"passed": True})
         return 0
@@ -300,6 +301,7 @@ def test_gpu_validation_receives_both_prepared_sources(prepared, tmp_path, monke
         lambda: Budget(1000),
         tmp_path / "reports",
         prepared_data=combined,
+        overfit_steps=300,
     )
     assert seen[0] is combined
     assert len(seen[0][1]["train"]) == 5

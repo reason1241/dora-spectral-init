@@ -95,6 +95,7 @@ def train_run(
     metadata,
     evaluate=None,
     evaluation_steps=(),
+    stop_step: int | None = None,
     reports=Path("reports"),
     device="cuda",
 ) -> RunResult:
@@ -104,6 +105,10 @@ def train_run(
     A budget interruption returns completed=False and the last checkpoint's step.
     """
     config = dict(settings.config(spec), pad_id=pad_id)
+    horizon = config["epochs"] * math.ceil(len(rows) / config["batch_size"])
+    target = horizon if stop_step is None else stop_step
+    if not 1 <= target <= horizon:
+        raise ValueError("stop_step must be within the full training horizon")
     write_metadata(directory, metadata)
     summary = {}
     with budget_signals(budget), record_invocation(directory, reports, budget) as attempt:
@@ -112,7 +117,7 @@ def train_run(
             rows,
             config,
             spec.seed,
-            config["epochs"] * math.ceil(len(rows) / config["batch_size"]),
+            target,
             directory,
             budget,
             metadata,

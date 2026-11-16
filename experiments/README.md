@@ -1,4 +1,10 @@
-# Fixed-setting rank comparison
+# Experiments
+
+- [Tuned MetaMathQA → GSM8K study](METAMATHQA.md): rank 16, all eight conditions,
+  per-condition LR selection and six confirmation seeds.
+- The fixed-setting GSM8K rank comparison is described below.
+
+## Fixed-setting rank comparison
 
 Run these commands from the repository root after installing the CUDA, model, and
 analysis dependencies described in [setup](../docs/SETUP.md).
@@ -27,8 +33,8 @@ Run the experiment in an allocated GPU session:
 ```
 
 Training and evaluation use separate dataset specifications, both pinned to GSM8K.
-This experiment uses its complete prepared GSM8K training split. MetaMathQA will
-have a separate experiment entry point; its preprocessing helpers are available in
+This experiment uses its complete prepared GSM8K training split. The separate MetaMathQA experiment is documented in [METAMATHQA.md](METAMATHQA.md);
+its preprocessing helpers are available in
 `tasks/metamathqa.py` and `tasks/datasets.py`.
 
 MetaMathQA preparation reserves 500 normalized `original_question` groups for
@@ -39,8 +45,7 @@ The development example count depends on the number of augmentations per group.
 Length filtering applies to both splits and its exclusions are recorded.
 
 `load_prepared()` supplies MetaMathQA development rows as `training_development`;
-`development` remains GSM8K development data. The former is ready for generic
-`answer_nll()` evaluation when the MetaMathQA experiment is added. Its count, row-ID
+`development` remains GSM8K development data. The MetaMathQA experiment measures loss on the former using generic `answer_nll()`. Its count, row-ID
 and source-group digests, and encoded-data checksum are recorded under
 `datasets.training.development`. Training has its own checksum and group identity.
 The preparation version and split policy are saved, and changing the group count

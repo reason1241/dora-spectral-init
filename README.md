@@ -42,6 +42,13 @@ Add `--dry-run` to list its paired runs. The experiment uses A-S/A-R/D-S/D-R,
 seeds 101/202/303, LR `1e-4`, and gamma `1`. Repeat the command to resume.
 See the [experiment guide](experiments/README.md) for stages, measurements, and outputs.
 
+The [MetaMathQA experiment](experiments/METAMATHQA.md) tunes learning rates separately
+for all eight conditions at rank 16, then confirms them on six paired seeds:
+
+```bash
+.venv/bin/python -m experiments.metamathqa tune --conditions D-S --dry-run
+```
+
 ## 1. Problem Statement
 
 LoRA is usually initialized randomly, while spectral methods initialize from singular directions of the pretrained weight matrix. However, spectral initialization changes both the update direction and potentially its scale, while DoRA changes how those updates are trained. An observed improvement could therefore come from pretrained structure, update scale, or the gradient rule. We test whether spectral initialization remains advantageous after independently tuning scale and learning rate, and whether that advantage differs between additive adaptation and DoRA. Exact versus detached DoRA is a secondary comparison.

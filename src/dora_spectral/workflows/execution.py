@@ -52,7 +52,9 @@ def initialize(directory, config, prepared, examples, *, seeds, epoch_counts, sc
     return settings
 
 
-def validate_rank(directory, data, config, budget, reports, *, prepared_data=None):
+def validate_rank(
+    directory, data, config, budget, reports, *, prepared_data=None, overfit_steps=100
+):
     """Reuse successful GPU validation or save a fresh validation attempt."""
     from dora_spectral.workflows.validation import validate
 
@@ -70,7 +72,7 @@ def validate_rank(directory, data, config, budget, reports, *, prepared_data=Non
                     directory=validation_dir,
                     reports=reports,
                     seconds=budget.seconds,
-                    overfit_steps=100,
+                    overfit_steps=overfit_steps,
                 ),
                 config,
                 budget=budget,

@@ -17,6 +17,10 @@ from dora_spectral.engine.diagnostics import MovementRecorder, counterfactual
 from dora_spectral.workflows.config import resolve_steps
 
 
+class NumericalFailure(RuntimeError):
+    """Nonfinite training arithmetic makes a candidate unusable."""
+
+
 class BudgetExpired(RuntimeError):
     pass
 
@@ -300,12 +304,17 @@ def train(
                     ).logits
                     loss = target_loss(logits, batch["labels"]) / total_tokens
                     if not torch.isfinite(loss):
-                        raise RuntimeError("nonfinite training loss")
+                        raise NumericalFailure("nonfinite training loss")
                     loss.backward()
                     loss_value += loss.item()
                     active += int(batch["attention_mask"].sum())
                     padded += batch["input_ids"].numel()
-                norm = torch.nn.utils.clip_grad_norm_(parameters, 1.0, error_if_nonfinite=True)
+                try:
+                    norm = torch.nn.utils.clip_grad_norm_(parameters, 1.0, error_if_nonfinite=True)
+                except RuntimeError as error:
+                    if "non-finite" in str(error):
+                        raise NumericalFailure("nonfinite gradient norm") from error
+                    raise
                 optimizer.step()
             if recorder:
                 with measure_time(timings, "diagnostics", device):

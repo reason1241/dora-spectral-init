@@ -11,10 +11,12 @@ from test_training import tiny_model
 from dora_spectral.adapters.model import attach
 from dora_spectral.engine import tracking
 from dora_spectral.engine.training import Budget, BudgetExpired, train, write_json
+from dora_spectral.workflows import gsm8k_evaluation
+from dora_spectral.workflows.runs import Measurements
 
 
 @pytest.fixture
-def setup():
+def setup(monkeypatch):
     model = tiny_model()
     attach(model, "D-R", rank=2, gamma=1, seed=2)
     rows = [
@@ -33,7 +35,46 @@ def setup():
         "max_new_tokens": 8,
         "tracking": {"loss": {"steps": [0, 1, 2, "final"], "examples": 2}},
     }
+
+    def generate(model, tokenizer, subset, config, directory, budget, device):
+        predictions = [
+            {"id": row["id"], "correct": True, "truncated": False, "parsed": "1"} for row in subset
+        ]
+        write_json(directory / "predictions.json", predictions)
+        return {"accuracy": 100, "count": len(subset), "seconds": 1}
+
+    monkeypatch.setattr(gsm8k_evaluation, "evaluate_gsm8k", generate)
     return model, rows, config, {"condition": "D-R", "seed": 0}
+
+
+def train_measured(model, tokenizer, rows, config, root, metadata):
+    budget = Budget(1000)
+    steps, evaluate = gsm8k_evaluation.development_evaluator(
+        model,
+        tokenizer,
+        rows,
+        rows,
+        config=config,
+        measurements=Measurements(
+            loss_steps=(0, 1, 2, "final"), loss_examples=2, epoch_counts=(2, 2, 2)
+        ),
+        directory=root,
+        budget=budget,
+        device="cpu",
+    )
+    train(
+        model,
+        rows,
+        config,
+        0,
+        3,
+        root,
+        budget,
+        metadata,
+        "cpu",
+        evaluation_steps=steps,
+        evaluate=evaluate,
+    )
 
 
 def test_measurements_leave_training_and_schedule_unchanged(setup, tmp_path, monkeypatch):
@@ -51,12 +92,7 @@ def test_measurements_leave_training_and_schedule_unchanged(setup, tmp_path, mon
 
     monkeypatch.setattr(torch.optim, "AdamW", create_optimizer)
     root = tmp_path / "tracked"
-    schedule = tracking.train_with_tracking(
-        measured, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
-    )
-    tracking.record_evaluation(
-        measured, tokenizer, rows, config, schedule, 3, root, Budget(1000), "cpu"
-    )
+    train_measured(measured, tokenizer, rows, config, root, metadata)
     for left, right in zip(model.parameters(), measured.parameters(), strict=True):
         torch.testing.assert_close(left, right, atol=0, rtol=0)
     plain = [
@@ -121,27 +157,22 @@ def test_resume_retries_measurement_without_repeating_updates(
         return original(*args, **kwargs)
 
     monkeypatch.setattr(tracking, "answer_nll", interrupted)
+    monkeypatch.setattr(gsm8k_evaluation, "answer_nll", interrupted)
     tokenizer = SimpleNamespace(padding_side="right")
     root = tmp_path / "resume"
     with pytest.raises(failure):
-        tracking.train_with_tracking(
-            model, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
-        )
+        train_measured(model, tokenizer, rows, config, root, metadata)
     interrupted_step = interrupted_call - 1
     checkpoint = torch.load(root / "checkpoint.pt", weights_only=False)
     assert checkpoint["step"] == interrupted_step
     assert not (root / f"tracking/step-{interrupted_step}/loss.json").exists()
-    tracking.train_with_tracking(
-        model, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
-    )
+    train_measured(model, tokenizer, rows, config, root, metadata)
     assert len((root / "training.jsonl").read_text().splitlines()) == 3
     for left, right in zip(reference.parameters(), model.parameters(), strict=True):
         torch.testing.assert_close(left, right, atol=0, rtol=0)
     (root / "tracking/step-0/loss.json").unlink()
     with pytest.raises(ValueError, match="missing loss measurement"):
-        tracking.train_with_tracking(
-            model, tokenizer, rows, rows, config, 0, 3, root, Budget(1000), metadata, "cpu"
-        )
+        train_measured(model, tokenizer, rows, config, root, metadata)
 
 
 def test_endpoint_reuses_predictions_and_loss(setup, tmp_path, monkeypatch):

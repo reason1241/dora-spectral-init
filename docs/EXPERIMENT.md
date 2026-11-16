@@ -1,15 +1,14 @@
-# Main experiment
+# Implementation
 
-This guide describes the earlier YAML workflow. For current entry points, see
-[experiments](../experiments/README.md) and [outputs](OUTPUTS.md).
+The Python experiments define the scientific settings and stage order:
 
-This guide describes the implementation and execution workflow for comparing spectral and
-spectrum-matched random initialization under additive adaptation, detached DoRA, and attached DoRA.
-[TEST_PLAN.md](TEST_PLAN.md) defines the research hypotheses, tuning allocation, confirmation
-design, and statistical analysis. [SETUP.md](SETUP.md) covers installation and cluster setup.
-The [run guide](RUN_STUDY.md) documents the current Python entry points.
-For the retired launchers and their pilot/search instructions, see the
-[historical execution reference](HISTORICAL_RESULTS.md#retired-launchers).
+- [Fixed-setting GSM8K rank comparison](../experiments/README.md).
+- [Tuned MetaMathQA → GSM8K comparison](../experiments/METAMATHQA.md).
+
+Use [setup](SETUP.md) for installation, the [run guide](RUN_STUDY.md) for commands,
+and [outputs](OUTPUTS.md) for shared reports and checkpoint archives. Earlier
+execution code and protocols are available through the
+[historical reference](HISTORICAL_RESULTS.md#retired-execution-modules).
 
 ## Conditions
 
@@ -21,177 +20,79 @@ For the retired launchers and their pilot/search instructions, see the
 | L0 | Ordinary PEFT LoRA | Random A, zero B |
 | D0 | Ordinary PEFT detached DoRA | Random A, zero B |
 
-At identical parameters, the controlled attached and detached DoRA variants compute the same forward
-outputs. Attached DoRA additionally propagates gradients through the direction's row norm. Both
-variants use the same frozen initial correction.
+At identical parameters, the controlled attached and detached DoRA variants compute
+the same forward outputs. Attached DoRA additionally propagates gradients through
+the direction's row norm. Both variants use the same frozen initial correction.
 
-## Configuration and arithmetic
+## Arithmetic and model construction
 
-[configs/experiment.yaml](../configs/experiment.yaml) pins the model and dataset revisions and
-defines the shared training and generation settings.
+Both experiments pin Qwen2.5-1.5B base and target query/value projections. Rank,
+training data, LR selection, confirmation seeds, and measurements are defined in
+each experiment. Their shared defaults include three epochs, effective batch 32,
+microbatch 4, and greedy generation with at most 512 new tokens.
 
-| Setting | Default |
-| --- | --- |
-| Model / dataset | Qwen2.5-1.5B base / GSM8K |
-| Adapter targets / rank | Query and value projections / 16 |
-| Training horizon | Three epochs |
-| Effective batch / microbatch | 32 / 4 |
-| Base computation | BF16 |
-| Adapter parameters, magnitudes, norms, optimizer state | FP32 |
-| Adapter scaling / dropout | Alpha equals rank (multiplier 1) / zero |
-| Evaluation | Greedy decoding, at most 512 new tokens, unmerged adapters |
+Base computation uses BF16. Adapter parameters, magnitudes, norms, and optimizer
+state use FP32. Adapter alpha equals rank (multiplier 1), dropout is zero, and
+training and evaluation both use unmerged adapters. Training requires a GPU with
+native BF16 support; validate memory and numerical behavior on the intended GPU
+before producing results.
 
-Training requires a GPU with native BF16 support. Validate memory headroom and measure training and
-generation costs on the hardware used for the study. Apply any change to shared settings
-consistently across conditions before freezing the protocol.
+Controlled initialization preserves the pretrained direction through
+`W0 + (BA - B0A0)`. Frozen factors A0/B0 store the initial correction; their forward
+remains differentiable with respect to inputs. DoRA magnitudes start at the FP32
+row norms of W0. Base projections retain native BF16 arithmetic, while adapter
+branches and norm calculations use FP32.
 
-Controlled initialization preserves the pretrained direction through `W0 + (BA - B0A0)`. Frozen
-factors A0/B0 store the initial correction; their forward remains differentiable with respect to
-inputs. DoRA magnitudes start at the FP32 row norms of W0. Base projections retain native BF16
-arithmetic, while adapter branches and norm calculations use FP32.
+Controlled checkpoints contain frozen corrections as well as trainable adapters.
+Load them using the repository's checkpoint utilities and pinned base model.
+Standard PEFT export/merge does not reconstruct the controlled correction.
 
-## Implementation
+## Source responsibilities
 
-The source is grouped by responsibility; see the [source layout](../src/dora_spectral/README.md).
-
-- [model.py](../src/dora_spectral/adapters/model.py) uses PEFT 0.18.1 linear layers.
-  L0/D0 use the stock LoRA/DoRA forwards. The six controlled conditions use a
-  PEFT variant for frozen initial-factor subtraction and the attached/detached
-  norm gradient. The supported configuration has one adapter and zero dropout.
-- [initialization.py](../src/dora_spectral/adapters/initialization.py) computes exact SVD
-  (`gesvd` on CUDA), balanced spectral factors, and spectrum-matched random
+- [model.py](../src/dora_spectral/adapters/model.py) constructs PEFT adapters and
+  implements the controlled forwards. L0/D0 use stock LoRA/DoRA forwards.
+- [initialization.py](../src/dora_spectral/adapters/initialization.py) computes exact
+  SVD (`gesvd` on CUDA), balanced spectral factors, and spectrum-matched random
   factors. SVD caches are shared by model revision and rank.
-- [streams.py](../src/dora_spectral/common/streams.py) derives stable 64-bit seeds from
-  SHA-256 of the version, seed block, purpose, and target-matrix name. Controlled random
-  directions use `init`; ordinary reference factors use `ref-factor`; shuffling uses
-  `data-order`. Conditions, LR, and gamma are excluded so paired runs share the intended draws.
-- [data.py](../src/dora_spectral/engine/data.py) provides deterministic grouped splits,
-  answer-only masking, and exact numeric scoring. Calculator annotations are
-  removed from training answers, EOS is appended, and examples are not packed.
-- [training.py](../src/dora_spectral/engine/training.py) provides token-normalized
-  accumulation, the full-horizon LR schedule, resumable checkpoints, and greedy
-  evaluation using the same unmerged arithmetic as training.
-- [experiment.py](../src/dora_spectral/workflows/experiment.py) prepares data and executes
-  one selected candidate. Its evaluation splits are `pilot` and `development`;
-  `score-test` evaluates locked confirmation checkpoints after the study's test-access gate.
-- [validation.py](../src/dora_spectral/workflows/validation.py) implements the real-model validation gates.
-- [diagnostics.py](../src/dora_spectral/engine/diagnostics.py) measures effective weights and reversible
-  exact/detached AdamW counterfactuals.
-- [study.py](../src/dora_spectral/workflows/study.py) implements pilot, freeze, screening, promotion,
-  selection, fresh-seed confirmation, automatic runtime tracking, and official-test orchestration.
-- [analysis.py](../src/dora_spectral/reporting/analysis.py) validates paired test evidence and writes
-  statistics, CSV tables, and scientific figures. Use the standalone
-  [historical analysis command](HISTORICAL_RESULTS.md#offline-analysis) to read saved
-  evidence independently of study execution.
-- [tests/reference.py](../tests/reference.py) contains the dense mathematical
-  reference used by tests and the [initialization notebook](../notebooks/01_initialization_checks.ipynb).
+- [datasets.py](../src/dora_spectral/tasks/datasets.py) composes independent training
+  and evaluation data specifications. Task helpers prepare splits, format answers,
+  and score generated responses. [data.py](../src/dora_spectral/engine/data.py)
+  handles generic padding/batching; training supervises answer tokens and EOS.
+- [training.py](../src/dora_spectral/engine/training.py) owns token-normalized
+  accumulation, the full-horizon LR schedule, checkpointing, and measurement
+  boundaries. [evaluation.py](../src/dora_spectral/evaluation.py) computes
+  answer-token loss and generates responses while preserving training state.
+- [runs.py](../src/dora_spectral/workflows/runs.py) trains or evaluates supplied
+  models and rows. Experiment functions load components and attach adapters.
+- [tracking.py](../src/dora_spectral/engine/tracking.py),
+  [gsm8k_evaluation.py](../src/dora_spectral/workflows/gsm8k_evaluation.py), and
+  [math_metrics.py](../src/dora_spectral/workflows/math_metrics.py) implement the
+  experiments' development measurements.
+- [validation.py](../src/dora_spectral/workflows/validation.py) implements the
+  real-model numerical, learning, memory, and resume gates. Python experiments
+  provide settings/prepared data directly. Its standalone CLI still accepts YAML.
+- [diagnostics.py](../src/dora_spectral/engine/diagnostics.py) measures effective
+  weights and implements reversible exact/detached AdamW counterfactual probes.
+- [reporting](../src/dora_spectral/reporting/) reads saved evidence and generates
+  tables and plots. Historical studies use the independent
+  [analysis command](HISTORICAL_RESULTS.md#offline-analysis).
+- [tests/reference.py](../tests/reference.py) provides the dense mathematical
+  reference used by tests and the initialization notebook.
 
-Controlled checkpoints contain frozen corrections as well as trainable adapters. Load them with the
-repository's checkpoint utilities and the pinned base model. Standard PEFT export/merge does not
-reconstruct the controlled correction.
+See the [source map](../src/dora_spectral/README.md) for the complete module list.
 
-Each named projection receives the same initialization regardless of module registration order.
-The local data-order generator advances continuously across epochs and is reconstructed on resume;
-initialization and global RNG consumption cannot change its permutations. `run.json` records the
-stream version and data-order seed; `initialization.json` records the per-projection seeds.
-Checkpoints commit completed updates before optional diagnostic probes. If a probe is interrupted,
-resume retries the probe at that completed state; repeated probe records retain retry evidence.
+## Determinism and resume
 
-## Study workflow
+[streams.py](../src/dora_spectral/common/streams.py) derives stable 64-bit seeds
+from the stream version, seed block, purpose, and target-matrix name. Controlled
+random directions use `init`; ordinary reference factors use `ref-factor`;
+shuffling uses `data-order`. Conditions, LR, and gamma are excluded so paired runs
+share the intended draws. Projection initialization is independent of registration
+order. Data ordering advances continuously across epochs and is reconstructed on
+resume.
 
-1. **Validate and freeze.** Check factor spectra, preserved starting outputs,
-   forward/gradient behavior, checkpoint reloads, learning, and memory headroom.
-   Record measured costs and freeze the model/data revisions, shared settings,
-   search ranges, practical margins, condition scope, and runtime estimate.
-2. **Tune each condition independently.** Give A-S/A-R/D-S/D-R/E-S/E-R equal search
-   effort over learning rate and initialization scale. Give L0/D0 equal candidate
-   effort over learning rate. Use the same development data and paired example
-   order; each condition selects its own winning configuration.
-3. **Screen and promote.** Screen candidates for one epoch, then continue selected
-   candidates to the full three-epoch horizon. Use the three-epoch LR schedule
-   from step zero and resume optimizer and RNG state. Apply the selection and
-   tie-breaking rules in TEST_PLAN section 8.
-4. **Confirm.** Freeze each condition's selected settings and run fresh paired
-   seed blocks. Keep official-test data out of tuning and protocol decisions.
-5. **Analyze.** Report the primary additive-versus-detached spectral interaction
-   and secondary attached-versus-detached interaction, together with seed values,
-   uncertainty, fixed-scale analyses, failures, and measured costs as specified
-   in TEST_PLAN section 9.
-
-## Commands
-
-Prepare the pinned training-derived partitions:
-
-```bash
-.venv/bin/python -m dora_spectral.workflows.experiment prepare --data runs/data
-```
-
-Preparation writes tokenized examples, partition IDs, length/exclusion summaries, configuration,
-revisions, and a checksum. An existing compatible preparation can be supplied through `--data`. Use
-a separate output directory for each candidate.
-
-Screen one candidate on the fixed 256-example development subset:
-
-```bash
-.venv/bin/python -m dora_spectral.workflows.experiment run \
-  --data runs/data --directory runs/search/A-S-g1-lr1e-4-s10 \
-  --condition A-S --seed 10 --gamma 1 --lr 1e-4 \
-  --steps 203 --seconds 3600 --split development --evaluation-count 256
-```
-
-For 6,473 training examples and batch 32, one epoch is 203 updates and three epochs are 609 updates.
-`--steps` specifies the total target, including updates already saved in the checkpoint. The runner
-also computes answer-token NLL on all 500 development examples, including when generation uses the
-256-example subset.
-
-Promote that candidate by resuming the same directory to 609 updates and scoring the full
-development partition:
-
-```bash
-.venv/bin/python -m dora_spectral.workflows.experiment run \
-  --data runs/data --directory runs/search/A-S-g1-lr1e-4-s10 \
-  --condition A-S --seed 10 --gamma 1 --lr 1e-4 \
-  --steps 609 --seconds 3600 --split development
-```
-
-Resume checks reject changed source, package versions, configuration, condition, seed, or data. Keep
-these fixed throughout a candidate's screen and promotion. The time cap applies per invocation. Set
-it below the allocation's remaining wall time to allow checkpoint cleanup; `invocations.jsonl`
-records costs across resumes.
-
-## Outputs and evidence
-
-Each candidate saves `run.json` (provenance), `initialization.json`, `checkpoint.pt`,
-`training.jsonl`, `training-summary.json`, and per-split/step predictions and metrics. Checkpoints
-store adapters, frozen corrections, optimizer state, RNG state, and step count; the base-model
-weights are reconstructed from the pinned revision.
-
-Each completed, interrupted, or failed invocation writes `status.json` and
-`invocations.jsonl` in its run directory, including environment, elapsed time,
-and any exception. The runner mirrors shareable evidence into `reports/<user>/`. The current Python
-experiments also export settings, tuning decisions, tables, and figures at command
-exit. See [reports and archives](OUTPUTS.md). Report copies support analysis and do
-not contain checkpoints.
-
-Copy already completed cluster runs without retraining, model dependencies, or a GPU:
-
-```bash
-.venv/bin/python -m dora_spectral.reporting.export --runs runs/study-main
-```
-
-The report path uses the latest recorded execution user, falling back to the current OS username
-for older results. To label an older run explicitly, or when exporting on another person's behalf,
-add `--user USERNAME`. The override changes only the destination path, preserving original metadata.
-Existing exports without a username directory are left in place; the command creates the new path.
-
-The command accepts one candidate directory or a campaign root containing multiple `run.json`
-files. Repeating it updates the copied evidence and retains older evaluation directories. It
-preserves original metadata; it cannot recover execution-time Git/GPU information for older runs.
-Use the same command on partial results if a process was killed before its cleanup could run.
-Commit and push the copied `reports/` files to share results through Git. Nothing is committed or
-pushed automatically. Original raw files remain intact.
-
-Keep implementation source fixed between screening and promotion: the existing resume provenance
-checks still apply. Copying old results does not require resuming their checkpoints.
-
-Notebook dependencies are an optional installation group; see SETUP.md for the launch command.
+`run.json` records the stream version and data-order seed; `initialization.json`
+records per-projection seeds. Checkpoints commit completed updates before optional
+measurements and diagnostic probes. Interrupted measurements are retried from that
+state. Promoted tuning candidates continue the same optimizer and full-horizon LR
+schedule; confirmation runs start independently on their fresh paired seeds.

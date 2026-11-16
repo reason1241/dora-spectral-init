@@ -13,7 +13,7 @@ from dora_spectral.common.streams import (
     reference_factor_seed,
 )
 from dora_spectral.engine.training import epoch_windows
-from dora_spectral.workflows.experiment import run_metadata
+from dora_spectral.workflows.records import run_metadata
 
 
 @pytest.mark.parametrize(

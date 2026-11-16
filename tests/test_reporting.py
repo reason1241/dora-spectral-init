@@ -1,15 +1,12 @@
-import hashlib
-import importlib.metadata
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
-from dora_spectral.engine.training import BudgetExpired
+from dora_spectral.engine.training import Budget, BudgetExpired
 from dora_spectral.reporting.export import export_experiment, export_run, export_runs
 from dora_spectral.workflows import records
 
@@ -156,88 +153,46 @@ def test_empty_source_and_nested_destination_are_rejected(candidate, tmp_path):
 
 @pytest.mark.parametrize("outcome", ["complete", "interrupted", "failed"])
 def test_runner_exports_each_outcome(tmp_path, monkeypatch, outcome):
-    pytest.importorskip("peft")
-    from transformers import AutoTokenizer
-
-    from dora_spectral.workflows import experiment
+    from dora_spectral.workflows.runs import evaluate_run
 
     monkeypatch.chdir(tmp_path)
-    config = {
-        "attention_backend": "sdpa",
-        "gradient_checkpointing": False,
-        "model": "test-model",
-        "dataset": "test-data",
-        "model_revision": "model-revision",
-        "dataset_revision": "data-revision",
-        "max_length": 16,
-        "batch_size": 1,
-        "epochs": 3,
-        "rank": 2,
-    }
-    data = tmp_path / "runs" / "data"
-    write_json(data / "examples.json", {"train": [{}], "pilot": [{}]})
-    write_json(
-        data / "prepared.json",
-        {
-            "config": config,
-            "model_revision": config["model_revision"],
-            "dataset_revision": config["dataset_revision"],
-            "examples_sha256": hashlib.sha256((data / "examples.json").read_bytes()).hexdigest(),
-        },
-    )
-    monkeypatch.setattr(experiment.torch.cuda, "is_available", lambda: True)
-    monkeypatch.setattr(experiment.torch.cuda, "is_bf16_supported", lambda **kwargs: True)
-    monkeypatch.setattr(experiment.signal, "signal", lambda *args: None)
-    monkeypatch.setattr(importlib.metadata, "version", lambda name: "test-version")
     monkeypatch.setattr(
-        records,
-        "environment",
-        lambda: {"git_commit": "run-commit", "user": "mchoi345"},
+        records, "environment", lambda: {"git_commit": "run-commit", "user": "mchoi345"}
     )
-    monkeypatch.setattr(
-        AutoTokenizer,
-        "from_pretrained",
-        lambda *args, **kwargs: SimpleNamespace(eos_token="eos", pad_token_id=0),
-    )
-    monkeypatch.setattr(experiment, "load_model", lambda *args, **kwargs: object())
-    monkeypatch.setattr(experiment, "attach", lambda *args: {"layers": []})
 
-    def training(*args):
+    def evaluate(*args):
         if outcome == "interrupted":
             raise BudgetExpired()
         if outcome == "failed":
-            raise RuntimeError("training failed")
+            raise RuntimeError("evaluation failed")
+        return {"count": 1, "accuracy": 0}
 
-    monkeypatch.setattr(experiment, "train", training)
-    monkeypatch.setattr(experiment, "answer_nll", lambda *args: 0.5)
-    monkeypatch.setattr(experiment, "evaluate", lambda *args: {"count": 1, "accuracy": 0})
-    directory = tmp_path / "runs" / "h100-check" / "A-S-s0"
-    args = SimpleNamespace(
-        data=data,
-        directory=directory,
-        condition="A-S",
-        seed=0,
-        lr=1e-4,
-        gamma=1,
-        steps=1,
-        seconds=3600,
-        split="pilot",
-        evaluation_count=1,
-    )
+    directory = tmp_path / "outputs/h100-check/A-S-s0"
+
+    def run():
+        return evaluate_run(
+            object(),
+            [{}],
+            evaluate=evaluate,
+            directory=directory,
+            budget=Budget(3600),
+            metadata={"condition": "A-S", "seed": 0},
+        )
+
     if outcome == "failed":
-        with pytest.raises(RuntimeError, match="training failed"):
-            experiment.run(args, config)
+        with pytest.raises(RuntimeError, match="evaluation failed"):
+            run()
     else:
-        assert experiment.run(args, config) == (0 if outcome == "complete" else 1)
+        assert run().completed == (outcome == "complete")
     exported = tmp_path / "reports/mchoi345/h100-check/A-S-s0"
-    assert (exported / "status.json").exists()
     status = json.loads((directory / "status.json").read_text())
     assert status["status"] == outcome
     assert status["environment"]["git_commit"] == "run-commit"
     assert status["environment"]["user"] == "mchoi345"
     if outcome == "failed":
-        assert status["error"]["message"] == "training failed"
+        assert status["error"]["message"] == "evaluation failed"
     assert json.loads((directory / "invocations.jsonl").read_text()) == status
+    assert (exported / "status.json").read_bytes() == (directory / "status.json").read_bytes()
     assert (exported / "invocations.jsonl").read_bytes() == (
         directory / "invocations.jsonl"
     ).read_bytes()

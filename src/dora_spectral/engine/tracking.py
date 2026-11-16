@@ -6,7 +6,6 @@ import math
 from dora_spectral.common.schedules import tracking_settings
 from dora_spectral.engine.training import (
     measure_time,
-    train,
     write_json,
 )
 from dora_spectral.evaluation import answer_nll, evaluation_state
@@ -104,46 +103,3 @@ def record_evaluation(
                 "evaluation_seconds": sum(timings.values()),
             },
         )
-
-
-def train_with_tracking(
-    model,
-    tokenizer,
-    train_rows,
-    development_rows,
-    config,
-    seed,
-    target,
-    directory,
-    budget,
-    metadata,
-    device="cuda",
-):
-    """Train once with scheduled development measurements; the caller evaluates the endpoint."""
-    schedule = schedules(config, train_rows, development_rows)
-    points = set(schedule["accuracy"]["steps"]) | set(schedule["loss"]["steps"])
-    points = {step for step in points if step < target}
-    starting = True
-
-    def measure(step, progress):
-        nonlocal starting
-        if starting:
-            for name, options in schedule.items():
-                for earlier in options["steps"]:
-                    path = directory / f"tracking/step-{earlier}/{name}.json"
-                    if earlier < step and not path.exists():
-                        raise ValueError(
-                            f"missing {name} measurement at step {earlier} before checkpoint"
-                        )
-            starting = False
-        if step in points:
-            record_evaluation(
-                model, tokenizer, development_rows, config, schedule, step, directory,
-                budget, device, progress=progress,
-            )
-
-    train(
-        model, train_rows, config, seed, target, directory, budget, metadata, device,
-        evaluation_steps=points, evaluate=measure,
-    )
-    return schedule

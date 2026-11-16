@@ -69,9 +69,8 @@ Use a separate checkout for historical execution. For example, replace
 git worktree add --detach ../dora-spectral-historical RECORDED_REVISION
 ```
 
-The historical `workflows/study.py`, `workflows/experiment.py`, and
-`workflows/config.py` remain pending removal. Historical analysis now reads saved
-evidence independently of those execution modules. New work uses the Python
+Historical analysis reads saved evidence independently of the retired execution
+modules. New work uses the Python
 experiments in the [run guide](RUN_STUDY.md). Historical reports, YAML recipes,
 and raw evidence were preserved during launcher removal. The Git-ignored local
 notification-credentials file, if present, is not part of the tracked cleanup.
@@ -110,3 +109,28 @@ apart from the updated analysis-source fingerprint, and every generated CSV/PNG
 matched byte for byte. Both runs wrote only to temporary destinations; the original
 reports were unchanged. The smaller resample count was for implementation comparison;
 the command above retains the normal 10,000-resample reporting setting.
+
+## Retired execution modules
+
+The last revision containing `workflows/study.py`, `workflows/experiment.py`,
+`workflows/config.py`, and `engine/tracking.py`'s training wrapper is:
+
+```text
+6745bb1b3ad1acf021259a006dbd7b95c9fc79e0
+```
+
+Use this as a reference for the removed implementation. Actual historical resume
+requires the study's recorded source and environment, as described above; this
+revision does not replace that identity.
+
+The current tree retains generic tracking/measurement functions, training,
+checkpoint handling, GPU validation, and the independent historical reader/reporter.
+Original reports and evidence are unchanged. The YAML files under `configs/` remain
+as reference recipes; `configs/experiment.yaml` is also the default input to the
+standalone validation CLI. Python experiments pass their prepared data and settings
+to validation directly. Historical report readers still check saved YAML copies.
+
+Existing output/checkpoint compatibility checks continue to require matching
+execution fingerprints. Removing source files changes those fingerprints even
+when the numerical implementation is preserved; use the original code for an
+already frozen run rather than editing its saved identity.

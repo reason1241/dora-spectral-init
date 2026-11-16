@@ -24,10 +24,7 @@ def source_hashes():
 def execution_hashes():
     """Fingerprint model, data, and training implementations for checkpoint compatibility."""
     return {
-        name: value
-        for name, value in source_hashes().items()
-        if not name.startswith("reporting/")
-        and name not in {"workflows/study.py", "workflows/experiment.py"}
+        name: value for name, value in source_hashes().items() if not name.startswith("reporting/")
     }
 
 

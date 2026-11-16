@@ -40,7 +40,9 @@ Historical measurements remain in [reports](reports); the
 [historical inventory](docs/HISTORICAL_RESULTS.md) records their availability.
 Use the [run guide](docs/RUN_STUDY.md) for current commands. The historical
 inventory records how to recover the retired launchers and their instructions
-from Git. YAML recipes and the study modules remain for historical analysis.
+from Git. Historical reports have a standalone
+[analysis command](docs/HISTORICAL_RESULTS.md#offline-analysis). Original execution
+code is recoverable from the recorded Git revisions.
 
 ## 1. Problem Statement
 

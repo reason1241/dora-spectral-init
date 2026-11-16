@@ -52,7 +52,7 @@ def initialize(directory, config, prepared, examples, *, seeds, epoch_counts, sc
     return settings
 
 
-def validate_rank(directory, data, config, budget, reports):
+def validate_rank(directory, data, config, budget, reports, *, prepared_data=None):
     """Reuse successful GPU validation or save a fresh validation attempt."""
     from dora_spectral.workflows.validation import validate
 
@@ -74,6 +74,7 @@ def validate_rank(directory, data, config, budget, reports):
                 ),
                 config,
                 budget=budget,
+                prepared_data=prepared_data,
             )
         if result:
             raise RuntimeError(f"GPU validation failed: {validation_dir}")

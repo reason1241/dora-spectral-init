@@ -26,6 +26,26 @@ Run the experiment in an allocated GPU session:
   --directory runs/fixed-rank-sweep-v2 --wall-hours 16
 ```
 
+Training and evaluation use separate dataset specifications, both pinned to GSM8K.
+This experiment uses its complete prepared GSM8K training split. MetaMathQA will
+have a separate experiment entry point; its preprocessing helpers are available in
+`tasks/metamathqa.py` and `tasks/datasets.py`.
+
+MetaMathQA preparation reserves 500 normalized `original_question` groups for
+same-source development by default (`DatasetSpec.development_groups`). All variants
+of a source question receive the same split assignment before sampling. Groups are
+ordered by a seeded SHA-256 digest; `sample_size` limits only retained training rows.
+The development example count depends on the number of augmentations per group.
+Length filtering applies to both splits and its exclusions are recorded.
+
+`load_prepared()` supplies MetaMathQA development rows as `training_development`;
+`development` remains GSM8K development data. The former is ready for generic
+`answer_nll()` evaluation when the MetaMathQA experiment is added. Its count, row-ID
+and source-group digests, and encoded-data checksum are recorded under
+`datasets.training.development`. Training has its own checksum and group identity.
+The preparation version and split policy are saved, and changing the group count
+or seed requires compatible new preparation rather than silently reusing a cache.
+
 The ranks run sequentially and share the invocation's time budget. Repeat the same
 command to resume: completed runs are skipped, and interrupted training restores
 its checkpoint and retries pending measurements. Testing restarts an interrupted
@@ -90,7 +110,7 @@ Each rank contains:
 
 ```text
 rank-4/
-    settings.json             # resolved settings, seeds, source and data identity
+    settings.json             # resolved settings, seeds, source and both dataset identities
     validation.json           # successful GPU validation evidence
     validation-1/             # complete validation attempt records
     confirmation/A-S-s101/     # checkpoint, training logs, development measurements

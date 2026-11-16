@@ -32,8 +32,6 @@ class RunSettings:
 
     model: str
     model_revision: str
-    dataset: str
-    dataset_revision: str
     epochs: int = 3
     max_length: int = 1024
     max_new_tokens: int = 512
@@ -62,9 +60,14 @@ class Measurements:
     loss_examples: int = 500
     epoch_counts: tuple = (128, 128, 500)
 
-    def tracking(self):
+    def tracking(self, horizon=None):
+        steps = [
+            step
+            for step in self.loss_steps
+            if horizon is None or not isinstance(step, int) or step <= horizon
+        ]
         return {
-            "loss": {"steps": list(self.loss_steps), "examples": self.loss_examples},
+            "loss": {"steps": steps, "examples": self.loss_examples},
             "accuracy": {"steps": []},
         }
 

@@ -39,6 +39,7 @@ def analyze_fixed(directory, settings, resamples):
     write_json(
         output / "statistics.json",
         {
+            "datasets": settings.get("datasets", {}),
             "contrasts": summarize_contrasts(
                 correct, conditions=settings["conditions"], resamples=resamples, two_way=True
             ),

@@ -13,7 +13,7 @@ from dora_spectral.engine.training import BudgetExpired, write_json
 from dora_spectral.models import load_components, require_gpu
 from dora_spectral.reporting.fixed_setting_report import analyze_fixed
 from dora_spectral.reporting.results import finished, read_json
-from dora_spectral.tasks.gsm8k_data import load_prepared, prepare, prepare_test
+from dora_spectral.tasks.datasets import GSM8K, load_prepared, prepare, prepare_test
 from dora_spectral.workflows.execution import (
     initialize,
     require_validation,
@@ -38,10 +38,10 @@ GAMMA = 1.0
 SETTINGS = RunSettings(
     model="Qwen/Qwen2.5-1.5B",
     model_revision="8faed761d45a263340a0528343f099c05c9a4323",
-    dataset="openai/gsm8k",
-    dataset_revision="740312add88f781978c0658806c59bc2815b9866",
 )
 MEASUREMENTS = Measurements()
+TRAINING_DATA = GSM8K
+EVALUATION_DATA = GSM8K
 
 
 def run_plan(ranks, conditions=CONDITIONS, seeds=SEEDS):
@@ -54,11 +54,16 @@ def run_plan(ranks, conditions=CONDITIONS, seeds=SEEDS):
     ]
 
 
-def training_config(spec):
+def training_config(spec, train_rows=None):
+    horizon = (
+        None
+        if train_rows is None
+        else math.ceil(len(train_rows) / SETTINGS.batch_size) * SETTINGS.epochs
+    )
     return dict(
         SETTINGS.config(spec),
         conditions=list(CONDITIONS),
-        tracking=MEASUREMENTS.tracking(),
+        tracking=MEASUREMENTS.tracking(horizon),
         counterfactuals=False,
     )
 
@@ -72,7 +77,7 @@ def metadata_for(config, spec, prepared, settings):
 
 def train_one(spec, examples, prepared, settings, data, directory, budget, reports):
     """Build one adapter model and train it with the experiment's development evaluator."""
-    config = training_config(spec)
+    config = training_config(spec, examples["train"])
     metadata = metadata_for(config, spec, prepared, settings)
     model, tokenizer = load_components(config)
     config["pad_id"] = tokenizer.pad_token_id
@@ -108,7 +113,9 @@ def test_one(
     spec, prepared, settings, data, directory, budget, reports, *, checkpoint=None, settings_path
 ):
     """Build a base or adapter model, restore its checkpoint, and score official-test rows."""
-    config = training_config(spec)
+    config = dict(
+        settings["config"], rank=spec.rank, learning_rate=spec.learning_rate, gamma=spec.gamma
+    )
     metadata = metadata_for(config, spec, prepared, settings)
     model, tokenizer = load_components(config)
     if checkpoint is not None:
@@ -141,14 +148,15 @@ def test_one(
 def execute(args, next_budget):
     data = args.directory / "data"
     if args.command in ("prepare", "run"):
-        prepare(training_config(run_plan([args.ranks[0]])[0]), data)
+        prepare(training_config(run_plan([args.ranks[0]])[0]), data, TRAINING_DATA, EVALUATION_DATA)
     for rank in args.ranks:
         directory = args.directory / f"rank-{rank}"
         if args.command == "analyze":
             analyze_fixed(directory, read_json(directory / "settings.json"), args.resamples)
             continue
         config = training_config(run_plan([rank])[0])
-        prepared, examples = load_prepared(config, data)
+        prepared, examples = load_prepared(config, data, TRAINING_DATA, EVALUATION_DATA)
+        config = training_config(run_plan([rank])[0], examples["train"])
         settings = initialize(
             directory,
             config,
@@ -160,7 +168,14 @@ def execute(args, next_budget):
         )
         if args.command in ("validate", "run"):
             require_gpu()
-            validate_rank(directory, data, config, next_budget, args.reports)
+            validate_rank(
+                directory,
+                data,
+                config,
+                next_budget,
+                args.reports,
+                prepared_data=(prepared, examples),
+            )
         jobs = run_plan([rank], args.conditions, args.seeds)
         if args.command in ("train", "run"):
             require_validation(directory, config, settings)

@@ -31,6 +31,7 @@ def run_metadata(config, condition, seed, prepared, *, sources=None):
         "data_sha256": prepared["examples_sha256"],
         "source_sha256": source_hashes() if sources is None else sources,
         "versions": runtime_versions(),
+        **({"datasets": prepared["datasets"]} if "datasets" in prepared else {}),
     }
 
 

@@ -23,10 +23,10 @@ def development_evaluator(
     device="cuda",
 ):
     """Return measurement steps and a callback for tokenized GSM8K development rows."""
-    config = dict(config, tracking=measurements.tracking())
     if len(measurements.epoch_counts) != config["epochs"]:
         raise ValueError("provide one development evaluation count per training epoch")
     epoch_steps = math.ceil(len(train_rows) / config["batch_size"])
+    config = dict(config, tracking=measurements.tracking(epoch_steps * config["epochs"]))
     schedule = schedules(config, train_rows, development_rows)
     epochs = {epoch_steps * n: count for n, count in enumerate(measurements.epoch_counts, 1)}
     points = set(schedule["loss"]["steps"]) | set(epochs)

@@ -1,4 +1,4 @@
-"""Padding and batching for tokenized causal-language-model examples."""
+"""Prompt-completion tokenization and causal-language-model batching."""
 
 import torch
 
@@ -26,3 +26,14 @@ def collate(examples: list[dict], pad_id: int, device="cpu") -> dict:
         key: torch.tensor(value, dtype=torch.long, device=device)
         for key, value in (("input_ids", ids), ("labels", labels), ("attention_mask", masks))
     }
+
+
+def encode_completion(tokenizer, prompt: str, completion: str) -> dict:
+    """Tokenize prompt/completion strings, mask the prompt, and append EOS.
+
+    Inputs: tokenizer, prompt text, completion text.
+    Returns: input_ids and labels lists; prompt labels are -100.
+    """
+    prefix = tokenizer.encode(prompt, add_special_tokens=False)
+    target = tokenizer.encode(completion, add_special_tokens=False) + [tokenizer.eos_token_id]
+    return {"input_ids": prefix + target, "labels": [-100] * len(prefix) + target}

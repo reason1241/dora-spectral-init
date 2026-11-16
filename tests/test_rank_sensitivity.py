@@ -20,6 +20,10 @@ def test_plan_preserves_fixed_recipe():
     from pathlib import Path
 
     recipe = yaml.safe_load(Path("configs/rank_sensitivity.yaml").read_text())
+    assert experiment.TRAINING_DATA == experiment.EVALUATION_DATA
+    assert experiment.TRAINING_DATA.sample_size is None
+    assert experiment.EVALUATION_DATA.dataset == recipe["dataset"]
+    assert experiment.EVALUATION_DATA.revision == recipe["dataset_revision"]
     config = experiment.training_config(experiment.run_plan([16])[0])
     for key, value in config.items():
         if key in recipe:
@@ -225,7 +229,11 @@ def test_experiment_composes_model_training_and_explicit_checkpoint(setup, tmp_p
         partial(gsm8k_evaluation.development_evaluator, device="cpu"),
     )
     monkeypatch.setattr(experiment, "train_run", partial(train_run, device="cpu"))
-    settings = {"horizon": 3, "experiment_sha256": "script"}
+    settings = {
+        "horizon": 3,
+        "experiment_sha256": "script",
+        "config": experiment.training_config(spec, rows[:2]),
+    }
     prepared = {"examples_sha256": "data"}
     result = experiment.train_one(
         spec,
@@ -268,7 +276,7 @@ def test_single_run_skips_completion_and_keeps_paired_test_gate(tmp_path, monkey
     from dora_spectral.common.io import write_json
     from dora_spectral.workflows.runs import RunResult
 
-    monkeypatch.setattr(experiment, "load_prepared", lambda *a: ({}, {}))
+    monkeypatch.setattr(experiment, "load_prepared", lambda *a: ({}, {"train": [{}]}))
     monkeypatch.setattr(experiment, "initialize", lambda *a, **k: {})
     monkeypatch.setattr(experiment, "require_validation", lambda *a: None)
     monkeypatch.setattr(experiment, "require_gpu", lambda: None)

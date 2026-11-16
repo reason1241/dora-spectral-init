@@ -6,6 +6,7 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass
 
+from dora_spectral.engine.data import encode_completion
 from dora_spectral.engine.training import write_json
 from dora_spectral.evaluation import generate_responses
 from dora_spectral.tasks.gsm8k_answers import parse_answer, score_answer
@@ -39,11 +40,8 @@ def prompt(question: str) -> str:
 
 
 def encode_example(tokenizer, example: dict) -> dict:
-    # Encode the inference prefix separately: every prefix token is masked.
-    prefix = tokenizer.encode(prompt(example["question"]), add_special_tokens=False)
     answer = " " + re.sub(r"<<.*?>>", "", example["answer"])
-    target = tokenizer.encode(answer, add_special_tokens=False) + [tokenizer.eos_token_id]
-    return {**example, "input_ids": prefix + target, "labels": [-100] * len(prefix) + target}
+    return {**example, **encode_completion(tokenizer, prompt(example["question"]), answer)}
 
 
 @dataclass

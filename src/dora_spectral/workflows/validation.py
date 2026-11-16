@@ -107,11 +107,13 @@ def gradient_checks(weight):
     return results
 
 
-def validate(args, config, *, budget=None):
+def validate(args, config, *, budget=None, prepared_data=None):
     from transformers import AutoTokenizer
 
     require_gpu()
-    prepared, examples = load_prepared(config, args.data)
+    prepared, examples = (
+        load_prepared(config, args.data) if prepared_data is None else prepared_data
+    )
     config = dict(config, learning_rate=1e-4, gamma=1.0, counterfactuals=False)
     metadata = run_metadata(config, "VALIDATION", 0, prepared)
     write_metadata(args.directory, metadata)

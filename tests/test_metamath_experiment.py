@@ -72,7 +72,7 @@ def toy(tmp_path, monkeypatch):
     monkeypatch.setattr(experiment, "train_one", partial(experiment.train_one, device="cpu"))
     monkeypatch.setattr(experiment, "test_one", partial(experiment.test_one, device="cpu"))
     monkeypatch.setattr(records, "environment", lambda: {})
-    monkeypatch.setattr(records, "export_run", lambda directory, *a: directory)
+    monkeypatch.setattr(records, "export_run", lambda directory: directory)
     monkeypatch.setattr(math_metrics, "answer_nll", lambda *a: 1.0)
 
     def score(model, tokenizer, rows, config, root, budget, device):
@@ -91,6 +91,7 @@ def toy(tmp_path, monkeypatch):
                 "reference_answer": "4",
                 "text": "#### 4" if i < count else "#### 0",
                 "truncated": False,
+                "parsed": "4" if i < count else "0",
                 "correct": i < count,
             }
             for i, row in enumerate(rows)
@@ -101,6 +102,7 @@ def toy(tmp_path, monkeypatch):
             "answer_nll": 1.0,
             "count": len(rows),
             "seconds": 1,
+            "decoding": {"do_sample": False, "max_new_tokens": 512},
         }
 
     monkeypatch.setattr(math_metrics, "score", score)
@@ -129,7 +131,6 @@ def toy(tmp_path, monkeypatch):
         directory=tmp_path,
         conditions=["A-S", "A-R"],
         seeds=[101, 202, 303],
-        reports=tmp_path / "reports",
         resamples=100,
         validation_overfit_steps=100,
     )
@@ -144,6 +145,8 @@ def test_tuned_workflow_resume_test_and_offline_analysis(toy, monkeypatch):
     root = args.directory
     plan = read_json(root / "settings.json")
     assert plan["horizon"] == 3 and plan["epoch_steps"] == 1
+    assert plan["accuracy_scope"] == "confirmation"
+    assert not list((root / "tuning").glob("**/gsm8k-development-subset"))
     for condition in plan["conditions"]:
         selected = read_json(root / "tuning" / condition / "selection.json")
         assert selected["learning_rate"] == 2e-4
@@ -164,9 +167,9 @@ def test_tuned_workflow_resume_test_and_offline_analysis(toy, monkeypatch):
     summary = read_json(root / "analysis/statistics.json")
     assert summary["selected_learning_rates"] == {"A-S": 2e-4, "A-R": 2e-4}
     assert summary["contrasts"]["delta_A"]["mean_pp"] == 0
-    assert len(list((root / "analysis/figures").rglob("*.png"))) == 6
+    assert len(list((root / "analysis/figures").rglob("*.png"))) == 12
     metrics = list((root / "confirmation/A-S-s101/measurements").glob("*/step-*/metrics.json"))
-    assert len(metrics) == 9
+    assert len(metrics) == 13
     meta = [read_json(path) for path in metrics if path.parents[1].name == "metamathqa-development"]
     assert all(row["count"] == 1 for row in meta)
     assert len({tuple(row["example_ids"]) for row in meta}) == 1
@@ -186,6 +189,32 @@ def test_tuned_workflow_resume_test_and_offline_analysis(toy, monkeypatch):
         experiment, "load_prepared", lambda *a: pytest.fail("analysis needs no training cache")
     )
     experiment.execute(args, lambda: Budget(1000))
+
+    from dora_spectral.reporting.archive import create, restore
+
+    archive = root.parent / f"{root.name}-analysis.tar.gz"
+    restored = root.parent / f"{root.name}-restored"
+    create(root, archive, mode="analysis")
+    restore(archive, restored)
+    assert not list(restored.rglob("checkpoint.pt"))
+    args.directory = restored
+    experiment.execute(args, lambda: Budget(1000))
+    assert read_json(restored / "analysis/statistics.json") == summary
+
+    import shutil
+
+    from dora_spectral.reporting.export import export_experiment
+
+    shared = export_experiment(root, reports=root.parent / "reports", user="teammate")
+    assert (shared / "tuning/A-S/selection.json").exists()
+    assert (shared / "provenance/source.tar.gz").exists()
+    assert len(list((shared / "analysis/figures").rglob("*.png"))) == 12
+    assert not list(shared.rglob("*.pt"))
+    shutil.rmtree(root)
+    shutil.rmtree(restored)
+    args.directory = shared
+    experiment.execute(args, lambda: Budget(1000))
+    assert read_json(shared / "analysis/statistics.json") == summary
 
 
 def test_confirmation_gate_and_partial_condition_execution(toy):
@@ -249,16 +278,14 @@ def test_interrupted_promotion_resumes_without_repeating_screen_or_metrics(toy, 
 
     monkeypatch.setattr(math_metrics, "score", score)
     with pytest.raises(BudgetExpired):
-        experiment.tune(
-            "A-S", prepared, examples, plan, args.directory, lambda: Budget(1000), args.reports
-        )
+        experiment.tune("A-S", prepared, examples, plan, args.directory, lambda: Budget(1000))
     root = args.directory / "tuning/A-S/lr-1e-05"
     checkpoint = torch.load(root / "checkpoint.pt", weights_only=False)
     assert checkpoint["step"] == 2
     meta_path = math_metrics.metric_path(root, "metamathqa-development", 2)
     saved = meta_path.read_bytes()
     selected = experiment.tune(
-        "A-S", prepared, examples, plan, args.directory, lambda: Budget(1000), args.reports
+        "A-S", prepared, examples, plan, args.directory, lambda: Budget(1000)
     )
     assert selected["learning_rate"] == 2e-4
     assert saved == meta_path.read_bytes()
@@ -283,7 +310,7 @@ def test_numerical_failures_are_recorded_but_infrastructure_errors_block_selecti
 
     monkeypatch.setattr(experiment, "train_one", train_candidate)
     selected = experiment.tune(
-        "A-S", prepared, examples, plan, args.directory, lambda: Budget(1000), args.reports
+        "A-S", prepared, examples, plan, args.directory, lambda: Budget(1000)
     )
     assert selected["numerical_failures"] == [2e-3]
     assert selected["learning_rate"] == 2e-4
@@ -293,9 +320,7 @@ def test_numerical_failures_are_recorded_but_infrastructure_errors_block_selecti
 
     monkeypatch.setattr(experiment, "train_one", unavailable)
     with pytest.raises(RuntimeError, match="out of memory"):
-        experiment.tune(
-            "A-R", prepared, examples, plan, args.directory, lambda: Budget(1000), args.reports
-        )
+        experiment.tune("A-R", prepared, examples, plan, args.directory, lambda: Budget(1000))
     assert not (args.directory / "tuning/A-R/selection.json").exists()
     assert not list((args.directory / "tuning/A-R").glob("*/numerical-failure.json"))
 

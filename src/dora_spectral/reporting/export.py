@@ -3,73 +3,47 @@
 import argparse
 import getpass
 import hashlib
-import importlib.metadata
 import json
-import platform
 import shutil
-import subprocess
-import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
-EVIDENCE_SUFFIXES = {".json", ".jsonl", ".log", ".xml", ".yaml", ".yml"}
+from dora_spectral.common.provenance import environment as environment
+from dora_spectral.common.provenance import utc_now as utc_now
 
-
-def utc_now():
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _command(args):
-    try:
-        result = subprocess.run(args, capture_output=True, text=True, timeout=5, check=False)
-        return result.stdout.strip() if result.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-
-
-def environment():
-    """Capture execution-time provenance before a run, including Git state and GPU details."""
-    packages = {}
-    for name in ("torch", "transformers", "peft", "datasets"):
-        try:
-            packages[name] = importlib.metadata.version(name)
-        except importlib.metadata.PackageNotFoundError:
-            pass
-    return {
-        "user": getpass.getuser(),
-        "python": sys.version,
-        "executable": sys.executable,
-        "platform": platform.platform(),
-        "hostname": platform.node(),
-        "git_commit": _command(["git", "rev-parse", "HEAD"]),
-        "git_tracked_changes": _command(["git", "status", "--porcelain", "--untracked-files=no"]),
-        "packages": packages,
-        "gpus": _command(
-            [
-                "nvidia-smi",
-                "--query-gpu=name,uuid,memory.total,driver_version",
-                "--format=csv,noheader,nounits",
-            ]
-        ),
-    }
+EVIDENCE_SUFFIXES = {
+    ".json",
+    ".jsonl",
+    ".log",
+    ".xml",
+    ".yaml",
+    ".yml",
+    ".csv",
+    ".png",
+    ".svg",
+    ".pdf",
+    ".md",
+    ".txt",
+}
 
 
 def report_directory(directory, reports=Path("reports"), user=None):
-    """Mirror runs/<campaign>/<candidate> under reports/<user>/<campaign>/<candidate>."""
+    """Preserve the path below outputs/ or runs/ under reports/<user>/."""
     user = getpass.getuser() if user is None else user
     if not user or user in {".", ".."} or Path(user).name != user or "\\" in user:
         raise ValueError("report user must be a single, nonempty path component")
     source = directory.resolve()
-    try:
-        relative = source.relative_to(Path("runs").resolve())
-    except ValueError:
+    for root in ("outputs", "runs"):
+        if source.is_relative_to(Path(root).resolve()):
+            relative = source.relative_to(Path(root).resolve())
+            break
+    else:
         identity = hashlib.sha256(str(source).encode()).hexdigest()[:12]
         relative = Path("external") / f"{source.name}-{identity}"
     return reports.resolve() / user / relative
 
 
 def _recorded_user(directory):
-    for name in ("status.json", "invocations.jsonl", "run.json"):
+    for name in ("status.json", "invocations.jsonl", "run.json", "provenance.json"):
         path = directory / name
         if not path.exists():
             continue
@@ -87,25 +61,41 @@ def _recorded_user(directory):
     return None
 
 
-def export_run(directory, reports=Path("reports"), user=None):
-    """Copy evidence verbatim and retain originals for resume; never copy model weights."""
+def export_experiment(directory, reports=Path("reports"), user=None):
+    """Copy analysis evidence and source snapshots, excluding datasets and checkpoints."""
     source = directory.resolve()
+    if source == reports.resolve():
+        raise ValueError("raw runs and reports must use separate, non-nested directories")
+    # Analysis can run directly on shared reports without creating another report tree.
+    if source.is_relative_to(reports.resolve()):
+        return source
     destination = report_directory(
         source, reports, _recorded_user(source) if user is None else user
     )
     if source == destination or source in destination.parents or destination in source.parents:
         raise ValueError("raw runs and reports must use separate, non-nested directories")
-    metadata = json.loads((source / "run.json").read_text())
-    existing = destination / "run.json"
-    if existing.exists() and json.loads(existing.read_text()) != metadata:
-        raise ValueError(f"report destination belongs to a different experiment: {destination}")
+    evidence = []
     for path in sorted(source.rglob("*")):
-        if path.suffix not in EVIDENCE_SUFFIXES or not path.is_file():
+        if not path.is_file():
             continue
         relative = path.relative_to(source)
         if any((source / parent).is_symlink() for parent in (relative, *relative.parents)):
             continue
+        if any(part in {".cache", "svd"} for part in relative.parts):
+            continue
+        if "data" in relative.parts and path.name not in {"prepared.json", "test-prepared.json"}:
+            continue
+        if path.suffix not in EVIDENCE_SUFFIXES and relative.parts[-2:] != (
+            "provenance",
+            "source.tar.gz",
+        ):
+            continue
         target = destination / relative
+        if path.name in {"settings.json", "study.json", "run.json"} and target.exists():
+            if json.loads(target.read_text()) != json.loads(path.read_text()):
+                raise ValueError(f"report destination belongs to a different experiment: {target}")
+        evidence.append((path, target))
+    for path, target in evidence:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix(target.suffix + ".tmp")
         shutil.copy2(path, temporary)
@@ -113,7 +103,16 @@ def export_run(directory, reports=Path("reports"), user=None):
     return destination
 
 
+def export_run(directory, reports=Path("reports"), user=None):
+    """Export a recorded run's evidence without model weights or prepared examples."""
+    if not (directory / "run.json").exists():
+        raise ValueError(f"no run.json found: {directory}")
+    return export_experiment(directory, reports, user)
+
+
 def export_runs(directory, reports=Path("reports"), user=None):
+    if (directory / "settings.json").exists() or any(directory.glob("rank-*/settings.json")):
+        return [export_experiment(directory, reports, user)]
     candidates = sorted(
         path.parent for path in directory.rglob("run.json") if not path.is_symlink()
     )

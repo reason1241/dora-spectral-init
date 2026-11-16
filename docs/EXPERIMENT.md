@@ -1,5 +1,8 @@
 # Main experiment
 
+This guide describes the earlier YAML workflow. For current entry points, see
+[experiments](../experiments/README.md) and [outputs](OUTPUTS.md).
+
 This guide describes the implementation and execution workflow for comparing spectral and
 spectrum-matched random initialization under additive adaptation, detached DoRA, and attached DoRA.
 [TEST_PLAN.md](TEST_PLAN.md) defines the research hypotheses, tuning allocation, confirmation
@@ -165,24 +168,12 @@ Each candidate saves `run.json` (provenance), `initialization.json`, `checkpoint
 store adapters, frozen corrections, optimizer state, RNG state, and step count; the base-model
 weights are reconstructed from the pinned revision.
 
-After each completed, interrupted, or failed invocation, the runner automatically copies JSON,
-JSONL, YAML, log, and XML evidence into `reports/<user>/`, preserving the path below `runs/`. For example,
-`runs/<study>/A-S-s0` is copied to `reports/<execution-user>/<study>/A-S-s0/`.
-The OS username is recorded with each invocation. This includes configuration,
-source hashes, initialization checks, training logs, predictions, and metrics. No narrative summary
-is generated. `status.json` and `invocations.jsonl` also retain the execution-time Git revision,
-package versions, GPU details, target steps, elapsed time, and any exception. Invocation time
-excludes idle GPU allocation and evidence copying. Study cost reports automatically sum the selected
-validation and recorded child-job runtimes, including failed/interrupted attempts. Earlier runs,
-idle allocation, and unrecorded terminations are omitted; total allocated GPU-hours remain unknown.
-The planning forecast uses these measured durations and requires no manual hour entries.
-The total-hour target is advisory: it never blocks jobs or changes per-option epochs.
-Per-job and allocation time limits still pause work for checkpoint resume.
-
-Use `run --reports PATH` to choose a different destination root. Run directories outside `runs/`
-are placed under `reports/<user>/external/<name>-<path-hash>/` to avoid name collisions. Original files
-stay in `runs/` so checkpoint resumes continue to work. Checkpoints, model weights, prepared
-examples, and SVD caches are not copied; back those up separately when resumability is needed.
+Each completed, interrupted, or failed invocation writes `status.json` and
+`invocations.jsonl` in its run directory, including environment, elapsed time,
+and any exception. The runner mirrors shareable evidence into `reports/<user>/`. The current Python
+experiments also export settings, tuning decisions, tables, and figures at command
+exit. See [reports and archives](OUTPUTS.md). Report copies support analysis and do
+not contain checkpoints.
 
 Copy already completed cluster runs without retraining, model dependencies, or a GPU:
 
@@ -200,7 +191,7 @@ files. Repeating it updates the copied evidence and retains older evaluation dir
 preserves original metadata; it cannot recover execution-time Git/GPU information for older runs.
 Use the same command on partial results if a process was killed before its cleanup could run.
 Commit and push the copied `reports/` files to share results through Git. Nothing is committed or
-pushed automatically. If copying fails, the runner reports the failure and leaves raw files intact.
+pushed automatically. Original raw files remain intact.
 
 Keep implementation source fixed between screening and promotion: the existing resume provenance
 checks still apply. Copying old results does not require resuming their checkpoints.

@@ -1,5 +1,8 @@
 # Study guide and checklist
 
+This guide describes the earlier YAML workflow. Start new work with the
+[Python experiments](../experiments/README.md). See [outputs](OUTPUTS.md) for explicit archives.
+
 Use the checkboxes below as a template; record completion with each study's report data.
 Keep this shared guide unchecked. See the [test plan](TEST_PLAN.md) for experiment details.
 Default core: one configured rank (default 16), eight conditions, three confirmation seeds.
@@ -58,7 +61,7 @@ and early confirmation curves, everyone should instead use:
 `runs/rank-8/` contains the copied rank-specific configuration, isolated data/SVD cache,
 numbered validation attempts, `study/`, `unit-tests.xml`, and `pipeline.json` with current
 status and completed stages. Rank 32 uses `runs/rank-32/`, and so on. Report evidence and
-analysis are exported by the existing runner under `reports/<user>/`; checkpoints stay
+analysis remain in the output directory; checkpoints stay
 under the pipeline's `study/`. Keep the whole run directory to resume. For another study
 at the same rank, choose a fresh `--directory runs/rank-8-fixed-gamma`.
 
@@ -421,8 +424,8 @@ Replace the placeholders with the original execution username and study name.
 .venv/bin/python -m dora_spectral.reporting.export --runs runs/study-main
 ```
 
-`status` shows recorded runtime and lock state. Evidence copies automatically to `reports/<execution-user>/`;
-`reporting` copies it manually after a hard interruption. Commit the report folder when ready.
+`status` shows recorded runtime and lock state. Evidence remains in the output directory;
+`reporting.export` creates a report copy when requested. Commit the report folder when ready.
 Back up checkpoints in `runs/` separately for resume. Check a milestone only after all required jobs finish.
 
 ## Telegram alerts (optional)
@@ -563,7 +566,8 @@ it uses an overhead-based approximation. Checkpoint and diagnostic overhead rema
 `diagnostic_steps` applies to training runs with diagnostics enabled, not only confirmation;
 the final geometric measurement is always retained.
 
-New evidence is exported automatically:
+The following evidence is recorded in each run; use the explicit exporter above
+when retaining a historical report copy:
 
 | File | Contents |
 | --- | --- |

@@ -67,8 +67,8 @@ def setup(tmp_path, monkeypatch):
     measurements = Measurements(loss_steps=(0, 1, 2, "final"))
     rows = [{"id": i, "input_ids": [1, 2, 3], "labels": [-100, 2, 3]} for i in range(500)]
     counts = []
-    monkeypatch.setattr(records, "export_run", lambda *a: tmp_path)
     monkeypatch.setattr(records, "environment", lambda: {})
+    monkeypatch.setattr(records, "export_run", lambda directory: directory)
     monkeypatch.setattr(tracking, "answer_nll", lambda *a: 0.5)
     monkeypatch.setattr(gsm8k_evaluation, "answer_nll", lambda *a: 0.5)
 
@@ -107,7 +107,6 @@ def setup(tmp_path, monkeypatch):
             metadata={"identity": "test"},
             evaluate=evaluator,
             evaluation_steps=steps,
-            reports=tmp_path / "reports",
             device="cpu",
         )
 
@@ -189,7 +188,9 @@ def test_fixed_initialization_does_not_create_selection_file(tmp_path, monkeypat
     from dora_spectral.workflows import execution
 
     config = experiment.training_config(experiment.run_plan([4])[0])
-    monkeypatch.setattr(execution, "run_metadata", lambda c, *a, **kw: {"config": c})
+    monkeypatch.setattr(
+        execution, "run_metadata", lambda c, *a, **kw: {"config": c, "source_sha256": kw["sources"]}
+    )
     kwargs = dict(
         seeds=experiment.SEEDS,
         epoch_counts=experiment.MEASUREMENTS.epoch_counts,
@@ -243,7 +244,6 @@ def test_experiment_composes_model_training_and_explicit_checkpoint(setup, tmp_p
         tmp_path,
         tmp_path / "training",
         Budget(1000),
-        tmp_path / "reports",
     )
     assert result.completed
     saved = torch.load(result.checkpoint, weights_only=False)
@@ -264,7 +264,6 @@ def test_experiment_composes_model_training_and_explicit_checkpoint(setup, tmp_p
         tmp_path,
         tmp_path / "arbitrary/test-output",
         Budget(1000),
-        tmp_path / "reports",
         checkpoint=result.checkpoint,
         settings_path=identity,
     )
@@ -282,7 +281,7 @@ def test_single_run_skips_completion_and_keeps_paired_test_gate(tmp_path, monkey
     monkeypatch.setattr(experiment, "require_gpu", lambda: None)
     calls = []
 
-    def one(spec, examples, prepared, settings, data, root, budget, reports):
+    def one(spec, examples, prepared, settings, data, root, budget):
         calls.append(spec)
         write_json(root / "status.json", {"status": "complete"})
         return RunResult(True, root, 3, {}, root / "checkpoint.pt")
@@ -294,7 +293,6 @@ def test_single_run_skips_completion_and_keeps_paired_test_gate(tmp_path, monkey
         conditions=["D-R"],
         seeds=[101],
         directory=tmp_path,
-        reports=tmp_path / "reports",
     )
     experiment.execute(args, lambda: Budget(1000))
     experiment.execute(args, lambda: Budget(1000))

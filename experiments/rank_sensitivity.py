@@ -75,7 +75,7 @@ def metadata_for(config, spec, prepared, settings):
     )
 
 
-def train_one(spec, examples, prepared, settings, data, directory, budget, reports):
+def train_one(spec, examples, prepared, settings, data, directory, budget):
     """Build one adapter model and train it with the experiment's development evaluator."""
     config = training_config(spec, examples["train"])
     metadata = metadata_for(config, spec, prepared, settings)
@@ -105,13 +105,10 @@ def train_one(spec, examples, prepared, settings, data, directory, budget, repor
         metadata=metadata,
         evaluate=evaluate,
         evaluation_steps=steps,
-        reports=reports,
     )
 
 
-def test_one(
-    spec, prepared, settings, data, directory, budget, reports, *, checkpoint=None, settings_path
-):
+def test_one(spec, prepared, settings, data, directory, budget, *, checkpoint=None, settings_path):
     """Build a base or adapter model, restore its checkpoint, and score official-test rows."""
     config = dict(
         settings["config"], rank=spec.rank, learning_rate=spec.learning_rate, gamma=spec.gamma
@@ -141,7 +138,6 @@ def test_one(
         directory=directory,
         budget=budget,
         metadata=metadata,
-        reports=reports,
     )
 
 
@@ -173,7 +169,6 @@ def execute(args, next_budget):
                 data,
                 config,
                 next_budget,
-                args.reports,
                 prepared_data=(prepared, examples),
             )
         jobs = run_plan([rank], args.conditions, args.seeds)
@@ -184,7 +179,7 @@ def execute(args, next_budget):
                 root = directory / "confirmation" / spec.name
                 if not finished(root):
                     result = train_one(
-                        spec, examples, prepared, settings, data, root, next_budget(), args.reports
+                        spec, examples, prepared, settings, data, root, next_budget()
                     )
                     if not result.completed:
                         raise BudgetExpired(
@@ -214,7 +209,6 @@ def execute(args, next_budget):
                         data,
                         root,
                         next_budget(),
-                        args.reports,
                         checkpoint=checkpoint,
                         settings_path=directory / "settings.json",
                     )
@@ -232,8 +226,7 @@ def main(argv=None):
     parser.add_argument("--ranks", type=int, nargs="+", default=[4, 8, 16, 32])
     parser.add_argument("--conditions", choices=CONDITIONS, nargs="+", default=list(CONDITIONS))
     parser.add_argument("--seeds", choices=SEEDS, type=int, nargs="+", default=list(SEEDS))
-    parser.add_argument("--directory", type=Path, default=Path("runs/fixed-rank-sweep-v2"))
-    parser.add_argument("--reports", type=Path, default=Path("reports"))
+    parser.add_argument("--directory", type=Path, default=Path("outputs/rank-sensitivity"))
     parser.add_argument("--wall-hours", type=float, default=16)
     parser.add_argument("--resamples", type=int, default=10000)
     parser.add_argument("--dry-run", action="store_true")

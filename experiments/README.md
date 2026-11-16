@@ -29,7 +29,7 @@ Run the experiment in an allocated GPU session:
 
 ```bash
 .venv/bin/python -m experiments.rank_sensitivity run --ranks 4 8 16 32 \
-  --directory runs/fixed-rank-sweep-v2 --wall-hours 16
+  --directory outputs/rank-sensitivity --wall-hours 16
 ```
 
 Training and evaluation use separate dataset specifications, both pinned to GSM8K.
@@ -71,7 +71,7 @@ The `analyze` stage reads each rank's saved `settings.json` and result files. It
 not require the prepared training cache or checkpoints, and does not compare the
 recorded run to the current training configuration.
 
-These examples use the default `runs/fixed-rank-sweep-v2` directory. Supply the same
+These examples use the default `outputs/rank-sensitivity` directory. Supply the same
 `--directory` and `--ranks` to each stage when using another destination or rank list.
 
 Run a single planned case after preparation and validation:
@@ -115,6 +115,8 @@ Each rank contains:
 
 ```text
 rank-4/
+    provenance.json           # environment and source snapshot checksum
+    provenance/source.tar.gz  # source files, entry point, package metadata, lockfile
     settings.json             # resolved settings, seeds, source and both dataset identities
     validation.json           # successful GPU validation evidence
     validation-1/             # complete validation attempt records
@@ -125,8 +127,13 @@ rank-4/
 ```
 
 Predictions, metrics, checkpoints, and training records retain their established
-formats. `analysis` uses the shared result reader and statistical functions. Small
-per-run evidence is also exported to the `--reports` directory.
+formats. `analysis` uses the shared result reader and statistical functions. It also writes
+per-condition and contrast tables, final accuracy and primary interaction plots,
+runtime/failure summaries, and available adapter diagnostic tables and figures.
+The measurement schedule above is unchanged.
+Shareable evidence, CSV tables, and figures are automatically exported to
+`reports/<user>/rank-sensitivity/`. Teammates can rerun `analyze` directly on that
+report tree without your outputs. See [reports and archives](../docs/OUTPUTS.md).
 
 This experiment locks its settings before training. Its `run` command performs GPU
 validation but does not run the historical pilot/forecast stages or automatically

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from dora_spectral.engine.training import BudgetExpired
-from dora_spectral.reporting.export import export_run, export_runs
+from dora_spectral.reporting.export import export_experiment, export_run, export_runs
 from dora_spectral.workflows import records
 
 
@@ -155,7 +155,7 @@ def test_empty_source_and_nested_destination_are_rejected(candidate, tmp_path):
 
 
 @pytest.mark.parametrize("outcome", ["complete", "interrupted", "failed"])
-def test_runner_automatically_exports_each_outcome(tmp_path, monkeypatch, outcome):
+def test_runner_exports_each_outcome(tmp_path, monkeypatch, outcome):
     pytest.importorskip("peft")
     from transformers import AutoTokenizer
 
@@ -215,7 +215,6 @@ def test_runner_automatically_exports_each_outcome(tmp_path, monkeypatch, outcom
     args = SimpleNamespace(
         data=data,
         directory=directory,
-        reports=Path("reports"),
         condition="A-S",
         seed=0,
         lr=1e-4,
@@ -230,13 +229,75 @@ def test_runner_automatically_exports_each_outcome(tmp_path, monkeypatch, outcom
             experiment.run(args, config)
     else:
         assert experiment.run(args, config) == (0 if outcome == "complete" else 1)
-    exported = tmp_path / "reports" / "mchoi345" / "h100-check" / "A-S-s0"
-    status = json.loads((exported / "status.json").read_text())
+    exported = tmp_path / "reports/mchoi345/h100-check/A-S-s0"
+    assert (exported / "status.json").exists()
+    status = json.loads((directory / "status.json").read_text())
     assert status["status"] == outcome
     assert status["environment"]["git_commit"] == "run-commit"
     assert status["environment"]["user"] == "mchoi345"
     if outcome == "failed":
         assert status["error"]["message"] == "training failed"
+    assert json.loads((directory / "invocations.jsonl").read_text()) == status
     assert (exported / "invocations.jsonl").read_bytes() == (
         directory / "invocations.jsonl"
     ).read_bytes()
+
+
+@pytest.mark.parametrize("outcome", ["complete", "interrupted", "failed"])
+def test_session_exports_entire_experiment_on_exit(tmp_path, monkeypatch, outcome):
+    from dora_spectral.workflows.execution import session
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("dora_spectral.reporting.export.getpass.getuser", lambda: "teammate")
+    source = tmp_path / "outputs/math"
+
+    def execute():
+        with session(source, 1):
+            write_json(source / "settings.json", {"conditions": ["A-S", "A-R"]})
+            write_json(source / "tuning/A-S/selection.json", {"learning_rate": 0.001})
+            write_json(source / "confirmation/A-S-s101/run.json", {"condition": "A-S"})
+            write_json(source / "confirmation/A-S-s101/status.json", {"status": outcome})
+            write_json(source / "confirmation/A-S-s101/measurements/metrics.json", {"loss": 1})
+            write_json(source / "test/A-S-s101/predictions.json", [{"id": 0, "correct": True}])
+            write_json(source / "data/prepared.json", {"dataset_revision": "pinned"})
+            write_json(source / "data/training.json", [{"input_ids": [1, 2]}])
+            (source / "confirmation/A-S-s101/checkpoint.pt").write_bytes(b"weights")
+            (source / "analysis").mkdir()
+            (source / "analysis/seed-results.csv").write_text("condition,accuracy\nA-S,100\n")
+            (source / "analysis/figure.png").write_bytes(b"figure")
+            (source / "provenance").mkdir()
+            (source / "provenance/source.tar.gz").write_bytes(b"snapshot")
+            if outcome != "complete":
+                raise RuntimeError(outcome)
+
+    if outcome == "complete":
+        execute()
+    else:
+        with pytest.raises(RuntimeError, match=outcome):
+            execute()
+    shared = tmp_path / "reports/teammate/math"
+    expected = [
+        "settings.json",
+        "tuning/A-S/selection.json",
+        "confirmation/A-S-s101/run.json",
+        "confirmation/A-S-s101/status.json",
+        "confirmation/A-S-s101/measurements/metrics.json",
+        "test/A-S-s101/predictions.json",
+        "data/prepared.json",
+        "analysis/seed-results.csv",
+        "analysis/figure.png",
+        "provenance/source.tar.gz",
+    ]
+    for relative in expected:
+        assert (shared / relative).read_bytes() == (source / relative).read_bytes()
+    assert not (shared / "data/training.json").exists()
+    assert not list(shared.rglob("*.pt"))
+    assert not (shared / "experiment.lock").exists()
+    # Other teammates' reports and earlier conditions remain untouched on refresh.
+    write_json(shared / "confirmation/A-R-s101/run.json", {"condition": "A-R"})
+    export_experiment(source, user="teammate")
+    assert (shared / "confirmation/A-R-s101/run.json").exists()
+    assert export_experiment(shared) == shared
+    write_json(source / "settings.json", {"conditions": ["changed"]})
+    with pytest.raises(ValueError, match="different experiment"):
+        export_experiment(source, user="teammate")

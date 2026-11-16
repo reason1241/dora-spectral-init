@@ -9,8 +9,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
-from dora_spectral.common.provenance import execution_hashes
+from dora_spectral.common.provenance import execution_hashes, record_provenance
 from dora_spectral.engine.training import Budget, write_json
+from dora_spectral.reporting.export import export_experiment
 from dora_spectral.reporting.results import read_json
 from dora_spectral.workflows.records import run_metadata
 
@@ -49,12 +50,11 @@ def initialize(directory, config, prepared, examples, *, seeds, epoch_counts, sc
     if path.exists() and read_json(path) != settings:
         raise ValueError("experiment settings or code changed; use a new directory")
     write_json(path, settings)
+    record_provenance(directory, script)
     return settings
 
 
-def validate_rank(
-    directory, data, config, budget, reports, *, prepared_data=None, overfit_steps=100
-):
+def validate_rank(directory, data, config, budget, *, prepared_data=None, overfit_steps=100):
     """Reuse successful GPU validation or save a fresh validation attempt."""
     from dora_spectral.workflows.validation import validate
 
@@ -70,7 +70,6 @@ def validate_rank(
                 SimpleNamespace(
                     data=data,
                     directory=validation_dir,
-                    reports=reports,
                     seconds=budget.seconds,
                     overfit_steps=overfit_steps,
                 ),
@@ -115,4 +114,8 @@ def session(directory, wall_hours):
 
     with (directory / "experiment.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield next_budget
+        try:
+            yield next_budget
+        finally:
+            destination = export_experiment(directory)
+            print(f"Experiment evidence: {destination}", flush=True)

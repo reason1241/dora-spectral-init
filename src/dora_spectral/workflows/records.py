@@ -5,10 +5,10 @@ import importlib.metadata
 import json
 import sys
 
-from dora_spectral.common.provenance import source_hashes
+from dora_spectral.common.provenance import environment, source_hashes, utc_now
 from dora_spectral.common.streams import STREAM_VERSION, data_order_stream
 from dora_spectral.engine.training import BudgetExpired, write_json
-from dora_spectral.reporting.export import environment, export_run, utc_now
+from dora_spectral.reporting.export import export_run
 
 
 def runtime_versions():
@@ -44,7 +44,7 @@ def write_metadata(directory, metadata):
 
 
 @contextlib.contextmanager
-def record_invocation(directory, reports, budget, **details):
+def record_invocation(directory, budget, **details):
     invocation = {
         "started_at": utc_now(),
         "status": "running",
@@ -67,7 +67,7 @@ def record_invocation(directory, reports, budget, **details):
             handle.write(json.dumps(invocation) + "\n")
         write_json(directory / "status.json", invocation)
         try:
-            destination = export_run(directory, reports)
+            destination = export_run(directory)
             print(f"Experiment evidence: {destination}", flush=True)
         except (OSError, ValueError) as error:
             if invocation["status"] == "failed":

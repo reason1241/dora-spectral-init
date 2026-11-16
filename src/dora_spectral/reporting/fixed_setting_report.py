@@ -1,6 +1,10 @@
 """Reports for completed fixed-setting comparisons."""
 
-from dora_spectral.common.io import write_csv, write_json
+from pathlib import Path
+
+from dora_spectral.common.io import read_json, write_csv, write_json
+from dora_spectral.common.provenance import record_provenance
+from dora_spectral.reporting.comparisons import comparison_report
 
 
 def analyze_fixed(directory, settings, resamples):
@@ -50,6 +54,7 @@ def analyze_fixed(directory, settings, resamples):
             "bootstrap_resamples": resamples,
             "confirmation_seeds": list(settings["confirmation_seeds"]),
             "test_count": 1319,
+            "base_reference": read_json(directory / "test/BASE/metrics.json"),
         },
     )
     write_csv(output / "seed-results.csv", table)
@@ -61,3 +66,12 @@ def analyze_fixed(directory, settings, resamples):
         output / "figures",
         f"fixed γ={settings['gamma']:g}, LR={settings['learning_rate']:g}",
     )
+    comparison_report(
+        directory,
+        output,
+        settings["conditions"],
+        table,
+        read_json(output / "statistics.json")["contrasts"],
+        2,
+    )
+    record_provenance(output, Path(__file__), overwrite=True)

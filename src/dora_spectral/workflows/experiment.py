@@ -85,7 +85,6 @@ def run(args, config):
     signal.signal(signal.SIGINT, stop)
     with record_invocation(
         args.directory,
-        args.reports,
         budget,
         target_steps=steps,
         split=args.split,
@@ -231,7 +230,7 @@ def score_test(args, config):
         ).hexdigest()
     write_metadata(args.directory, metadata)
     budget = Budget(args.seconds)
-    with record_invocation(args.directory, args.reports, budget, split="test") as invocation:
+    with record_invocation(args.directory, budget, split="test") as invocation:
         rows, test_metadata = prepare_test(config, args.data)
         write_json(args.directory / "test-prepared.json", test_metadata)
         tokenizer = AutoTokenizer.from_pretrained(
@@ -270,9 +269,6 @@ def main():
     cell = commands.add_parser("run")
     cell.add_argument("--data", type=Path, default=Path("runs/data"))
     cell.add_argument("--directory", type=Path, required=True)
-    cell.add_argument(
-        "--reports", type=Path, default=Path("reports"), help="small-result report root"
-    )
     cell.add_argument("--condition", choices=CONDITIONS, required=True)
     cell.add_argument("--seed", type=int, required=True)
     cell.add_argument("--lr", type=float, required=True)
@@ -291,7 +287,6 @@ def main():
     score.add_argument("--checkpoint", type=Path)
     score.add_argument("--base", action="store_true")
     score.add_argument("--directory", type=Path, required=True)
-    score.add_argument("--reports", type=Path, default=Path("reports"))
     score.add_argument("--seconds", type=float, required=True)
     args = parser.parse_args()
     config = yaml.safe_load(args.config.read_text())

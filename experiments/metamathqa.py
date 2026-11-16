@@ -7,14 +7,14 @@ from pathlib import Path
 
 from dora_spectral.adapters.model import attach, load_adapter_state
 from dora_spectral.common.io import read_json, write_json
-from dora_spectral.common.provenance import execution_hashes
+from dora_spectral.common.provenance import execution_hashes, record_provenance
 from dora_spectral.engine.training import BudgetExpired, NumericalFailure
 from dora_spectral.models import load_components, require_gpu
 from dora_spectral.reporting.results import finished
 from dora_spectral.tasks.datasets import GSM8K, METAMATHQA, load_prepared, prepare, prepare_test
 from dora_spectral.workflows.execution import require_validation, session, validate_rank
 from dora_spectral.workflows.gsm8k_evaluation import score
-from dora_spectral.workflows.math_metrics import evaluation_callback, metric_path
+from dora_spectral.workflows.math_metrics import accuracy_steps, evaluation_callback, metric_path
 from dora_spectral.workflows.records import run_metadata, runtime_versions
 from dora_spectral.workflows.runs import (
     RunSettings,
@@ -43,6 +43,8 @@ SETTINGS = RunSettings(
 )
 META_INTERVAL = 500
 META_SUBSET_SIZE = 500
+ACCURACY_INTERVAL = 1000
+ACCURACY_SUBSET_SIZE = 128
 CONVERGENCE_RATIOS = (0.9, 0.8)
 
 
@@ -55,7 +57,7 @@ def initialize(directory, prepared, examples):
     config.pop("learning_rate")
     config.pop("gamma")
     epoch = math.ceil(len(examples["train"]) / SETTINGS.batch_size)
-    return freeze(
+    plan = freeze(
         directory / "settings.json",
         {
             "config": config,
@@ -73,6 +75,9 @@ def initialize(directory, prepared, examples):
             "versions": runtime_versions(),
             "experiment_sha256": digest(Path(__file__)),
             "lockfile_sha256": digest(Path("uv.lock")),
+            "accuracy_steps": accuracy_steps(epoch, SETTINGS.epochs, ACCURACY_INTERVAL),
+            "accuracy_subset_size": ACCURACY_SUBSET_SIZE,
+            "accuracy_scope": "confirmation",
             "metric_interval": META_INTERVAL,
             "metric_subset_size": META_SUBSET_SIZE,
             "metric_subset_seed": METAMATHQA.seed,
@@ -80,6 +85,9 @@ def initialize(directory, prepared, examples):
             "practical_margin_pp": 2,
         },
     )
+
+    record_provenance(directory, __file__)
+    return plan
 
 
 def metadata_for(spec, prepared, plan, directory, selection=None):
@@ -103,7 +111,6 @@ def train_one(
     directory,
     root,
     budget,
-    reports,
     *,
     stop_step=None,
     selection=None,
@@ -130,6 +137,8 @@ def train_one(
         directory=root,
         budget=budget,
         interval=plan["metric_interval"],
+        gsm_accuracy_steps=plan["accuracy_steps"] if selection is not None else (),
+        accuracy_subset_size=plan["accuracy_subset_size"],
         subset_size=plan["metric_subset_size"],
         subset_seed=plan["metric_subset_seed"],
         device=device,
@@ -146,7 +155,6 @@ def train_one(
         evaluate=evaluate,
         evaluation_steps=steps,
         stop_step=stop_step,
-        reports=reports,
         device=device,
     )
     if not result.completed:
@@ -154,7 +162,7 @@ def train_one(
     return result
 
 
-def tune(condition, prepared, examples, plan, directory, next_budget, reports):
+def tune(condition, prepared, examples, plan, directory, next_budget):
     root = directory / "tuning" / condition
 
     def candidate(lr, target):
@@ -168,7 +176,6 @@ def tune(condition, prepared, examples, plan, directory, next_budget, reports):
                 directory,
                 output,
                 next_budget(),
-                reports,
                 stop_step=target,
             )
         except NumericalFailure as error:
@@ -215,7 +222,7 @@ def require_confirmations(directory, plan):
                 raise ValueError("confirmation does not match the frozen learning rate/study")
 
 
-def test_one(spec, prepared, plan, directory, budget, reports, *, device="cuda"):
+def test_one(spec, prepared, plan, directory, budget, *, device="cuda"):
     root = directory / "test" / ("BASE" if spec.condition == "BASE" else spec.name)
     selection = (
         None
@@ -253,7 +260,6 @@ def test_one(spec, prepared, plan, directory, budget, reports, *, device="cuda")
         directory=root,
         budget=budget,
         metadata=metadata,
-        reports=reports,
     )
     if not result.completed:
         raise BudgetExpired(f"{spec.name}: test evaluation interrupted")
@@ -280,7 +286,6 @@ def execute(args, next_budget):
             data,
             plan["config"],
             next_budget,
-            args.reports,
             prepared_data=(prepared, examples),
             overfit_steps=args.validation_overfit_steps,
         )
@@ -288,7 +293,7 @@ def execute(args, next_budget):
         require_validation(directory, plan["config"], plan)
         for condition in args.conditions:
             if args.command in ("tune", "run"):
-                tune(condition, prepared, examples, plan, directory, next_budget, args.reports)
+                tune(condition, prepared, examples, plan, directory, next_budget)
             if args.command in ("confirm", "run"):
                 for seed in args.seeds:
                     spec = selected_spec(directory, condition, seed)
@@ -302,7 +307,6 @@ def execute(args, next_budget):
                             directory,
                             root,
                             next_budget(),
-                            args.reports,
                             selection=directory / "tuning" / condition / "selection.json",
                         )
     if args.command in ("test", "run"):
@@ -322,7 +326,7 @@ def execute(args, next_budget):
         ]:
             root = directory / "test" / ("BASE" if spec.condition == "BASE" else spec.name)
             if not finished(root):
-                test_one(spec, prepared, plan, directory, next_budget(), args.reports)
+                test_one(spec, prepared, plan, directory, next_budget())
     if args.command == "run":
         analyze(directory, plan, args.resamples)
 
@@ -334,8 +338,7 @@ def main(argv=None):
     )
     parser.add_argument("--conditions", nargs="+", choices=CONDITIONS, default=list(CONDITIONS))
     parser.add_argument("--seeds", nargs="+", type=int, choices=SEEDS, default=list(SEEDS))
-    parser.add_argument("--directory", type=Path, default=Path("runs/metamath-tuned-r16"))
-    parser.add_argument("--reports", type=Path, default=Path("reports"))
+    parser.add_argument("--directory", type=Path, default=Path("outputs/metamathqa"))
     parser.add_argument("--wall-hours", type=float, default=16)
     parser.add_argument("--resamples", type=int, default=10000)
     parser.add_argument("--validation-overfit-steps", type=int, default=100)

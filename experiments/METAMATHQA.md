@@ -42,7 +42,7 @@ Tune and confirm one condition, or one confirmation seed:
 .venv/bin/python -m experiments.metamathqa confirm --conditions E-R --seeds 101 --wall-hours 16
 ```
 
-The default directory is `runs/metamath-tuned-r16`. Use the same `--directory` for every
+The default directory is `outputs/metamathqa`. Use the same `--directory` for every
 stage. Repeat an interrupted command to resume its checkpoint and pending measurements.
 One process owns that directory at a time; work can be continued across allocations.
 
@@ -98,15 +98,28 @@ confirmation; the implementation does not silently add trials or adjust confirme
 - MetaMathQA development NLL: step 0, every 500 steps, and epoch boundaries, on one fixed
   seeded 500-example subset (or the complete split when smaller).
 - Full MetaMathQA development NLL: the final third-epoch boundary.
-- GSM8K development NLL and generated-answer accuracy: step 0 and every epoch boundary,
-  on all 500 examples. These development accuracies determine the selected LR.
+- GSM8K full-development NLL and generated-answer accuracy: step 0 and every epoch
+  boundary, on all 500 examples. Only the predefined epoch-1 and epoch-3 endpoints
+  determine LR selection.
+- Confirmation-only GSM8K fixed-subset accuracy: step 0, step 100, every 1,000
+  optimizer updates, and epoch boundaries, using the same first 128 development
+  questions throughout.
+  Epoch-boundary subset results reuse the full-development predictions. Additional
+  step measurements are descriptive and do not select LRs or checkpoints. Tuning
+  candidates do not run these subset evaluations.
 - GSM8K official-test NLL and accuracy: after the complete confirmation gate passes,
   on all 1,319 questions, plus one untouched base-model reference.
 
 Metrics contain dataset, split, completed step, example IDs/count, supervised-token
 count, and training/evaluation timings. NLL is measured in nats per supervised answer
 token. Interrupted measurements resume from the checkpoint saved before evaluation.
-Completed metric files are reused.
+Completed metric files are reused. `accuracy_steps`, `accuracy_subset_size`, and
+`accuracy_scope: confirmation` are saved in `settings.json`. With 100,000 training rows and batch 32, full evaluations
+occur at steps 0/3125/6250/9375. Confirmation subset generation additionally runs at
+step 100 and steps 1000/2000/3000/4000/5000/6000/7000/8000/9000. This adds 1,280
+question generations per complete confirmation trajectory; tuning generation is
+unchanged. Changing the measurement schedule requires a new experiment identity; historical missing
+measurements are not backfilled or interpolated.
 
 Convergence targets are predefined as 90% and 80% of each run's step-0 MetaMathQA subset
 loss. Reports record the first *observed* crossing, its optimizer step, tokens, and
@@ -137,6 +150,16 @@ analysis/
     seed-results.csv
     measurements.csv
     convergence.csv
+    condition-results.csv
+    contrasts.csv
+    lr-search.csv
+    failures.csv
+    cost-by-stage.csv
+    cost-components.csv
+    runtime-accounting.json
+    effective-weight-diagnostics.csv
+    diagnostic-summary.csv
+    diagnostics-coverage.csv
     figures/
 ```
 
@@ -146,3 +169,19 @@ Seed intervals condition on the benchmark and selected configurations; item boot
 intervals condition on trained models. The magnitude control is matching initialization
 spectra. Effective update magnitudes can evolve differently and diagnostics retain those
 trajectories.
+
+## Sharing results
+
+Runs export their evidence automatically. On command exit the complete result tree,
+including settings, tuning decisions, measurements, predictions, CSV tables, and
+figures, is refreshed under `reports/<user>/metamathqa/` for the default output root.
+Commit and push that directory to share results. A teammate can run `analyze` with
+that report directory without your prepared data or checkpoints. See
+[reports and archives](../docs/OUTPUTS.md) for details and partial-result limitations.
+
+The figure set includes separate full-development and fixed-subset GSM8K curves,
+MetaMathQA loss curves (each against steps, tokens, and training seconds), final
+accuracy, primary/secondary interaction intervals, LR search, loss-threshold
+convergence, and available adapter diagnostics. Full-development and subset accuracy
+are never combined into one trajectory. Plotting is offline and uses saved reports.
+The fixed-setting GSM8K experiment retains its existing measurement schedule.

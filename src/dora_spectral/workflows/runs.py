@@ -96,7 +96,6 @@ def train_run(
     evaluate=None,
     evaluation_steps=(),
     stop_step: int | None = None,
-    reports=Path("reports"),
     device="cuda",
 ) -> RunResult:
     """Train an initialized model on rows containing input_ids and labels.
@@ -111,7 +110,7 @@ def train_run(
         raise ValueError("stop_step must be within the full training horizon")
     write_metadata(directory, metadata)
     summary = {}
-    with budget_signals(budget), record_invocation(directory, reports, budget) as attempt:
+    with budget_signals(budget), record_invocation(directory, budget) as attempt:
         summary = train(
             model,
             rows,
@@ -139,11 +138,11 @@ def train_run(
     )
 
 
-def evaluate_run(model, rows, *, evaluate, directory, budget, metadata, reports=Path("reports")):
+def evaluate_run(model, rows, *, evaluate, directory, budget, metadata):
     """Evaluate a supplied model and rows, saving the evaluator's returned metrics."""
     write_metadata(directory, metadata)
     metrics = {}
-    with budget_signals(budget), record_invocation(directory, reports, budget) as attempt:
+    with budget_signals(budget), record_invocation(directory, budget) as attempt:
         metrics = evaluate(model, rows, directory, budget)
         write_json(directory / "metrics.json", metrics)
         attempt["status"] = "complete"

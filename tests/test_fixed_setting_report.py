@@ -10,6 +10,7 @@ from experiments import rank_sensitivity as experiment
 def test_analyze_saved_results_without_training_cache_or_current_identity(tmp_path, monkeypatch):
     pytest.importorskip("scipy")
     pytest.importorskip("matplotlib")
+    monkeypatch.setattr("dora_spectral.workflows.execution.export_experiment", lambda path: path)
     root = tmp_path / "rank-4"
     config = {
         "rank": 4,
@@ -125,4 +126,4 @@ def test_analyze_saved_results_without_training_cache_or_current_identity(tmp_pa
     assert read_json(root / "analysis/statistics.json")["test_count"] == 1319
     assert (root / "analysis/seed-results.csv").exists()
     assert "accuracy" in (root / "analysis/learning-curves.csv").read_text()
-    assert len(list((root / "analysis/figures").glob("*.png"))) == 3
+    assert len(list((root / "analysis/figures").glob("*.png"))) == 4

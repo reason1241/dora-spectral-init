@@ -128,7 +128,7 @@ def validate(args, config, *, budget=None, prepared_data=None):
     }
     cache = args.data / "svd" / prepared["model_revision"] / str(config["rank"])
     with (
-        record_invocation(args.directory, args.reports, budget, kind="validation") as invocation,
+        record_invocation(args.directory, budget, kind="validation") as invocation,
         retain_result(args.directory, result, budget),
     ):
         tokenizer = AutoTokenizer.from_pretrained(
@@ -348,7 +348,6 @@ def main():
     parser.add_argument("--config", type=Path, default=Path("configs/experiment.yaml"))
     parser.add_argument("--data", type=Path, default=Path("runs/data"))
     parser.add_argument("--directory", type=Path, default=Path("runs/validation-h100"))
-    parser.add_argument("--reports", type=Path, default=Path("reports"))
     parser.add_argument("--seconds", type=float, default=14400)
     parser.add_argument("--overfit-steps", type=int, default=100)
     args = parser.parse_args()

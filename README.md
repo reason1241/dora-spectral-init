@@ -9,33 +9,20 @@ uv sync --locked --extra cpu --extra models --extra analysis
 .venv/bin/python -m pytest
 ```
 
-See [setup](docs/SETUP.md) for ICE installation and optional notebook dependencies,
-and [the experiment guide](docs/EXPERIMENT.md) for the PEFT implementation and commands.
-The [test plan](docs/TEST_PLAN.md) defines tuning and confirmation; the
-[background](docs/BACKGROUND.md) explains the mathematics. Execution-specific
-measurements are recorded in [reports](reports).
-Use the [study guide and checklist](docs/RUN_STUDY.md) for execution and milestones.
-The [original recipe](configs/experiment.yaml) retains the LR × gamma search; the
-[fixed-gamma recipe](configs/fixed_gamma.yaml) tunes LR at gamma 1 and records earlier
-confirmation curves. Both support one configurable rank per study. See the
-[source map](src/dora_spectral/README.md) for module responsibilities.
-
-After installing CUDA dependencies, run the complete pipeline in an allocated GPU session:
-
-```bash
-.venv/bin/python scripts/run_pipeline.py --rank 8 --wall-hours 16
-```
-
-Each teammate supplies a different rank. The launcher runs tests, preparation, validation,
-all study stages, and analysis in order, with separate files per rank. Repeat the same
-command in a later allocation to resume. See the [automatic pipeline guide](docs/RUN_STUDY.md#automatic-pipeline-for-each-team-member)
-for recipes, time budgets, and output paths.
+See [setup](docs/SETUP.md) for installation and
+[background](docs/BACKGROUND.md) for the mathematics. Start new runs with the
+Python experiments below. Their resolved settings, data, checkpoints, measurements,
+and analysis live together under `outputs/`. Shareable evidence and charts are
+automatically exported to tracked `reports/<user>/` for committing and sharing.
+See [outputs and archives](docs/OUTPUTS.md)
+for saving and restoring results, and the [source map](src/dora_spectral/README.md)
+for module responsibilities.
 
 For the fixed-setting rank comparison, use the Python experiment:
 
 ```bash
 .venv/bin/python -m experiments.rank_sensitivity run --ranks 4 8 16 32 \
-  --directory runs/fixed-rank-sweep-v2 --wall-hours 16
+  --directory outputs/rank-sensitivity --wall-hours 16
 ```
 
 Add `--dry-run` to list its paired runs. The experiment uses A-S/A-R/D-S/D-R,
@@ -48,6 +35,12 @@ for all eight conditions at rank 16, then confirms them on six paired seeds:
 ```bash
 .venv/bin/python -m experiments.metamathqa tune --conditions D-S --dry-run
 ```
+
+Historical measurements remain in [reports](reports); the
+[historical inventory](docs/HISTORICAL_RESULTS.md) records their availability.
+The YAML recipes, `scripts/run_pipeline.py`, and [study guide](docs/RUN_STUDY.md)
+remain for the earlier workflow while its orchestration is retired. They are not
+the entry points for the Python experiments.
 
 ## 1. Problem Statement
 

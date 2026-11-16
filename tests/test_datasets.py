@@ -229,8 +229,8 @@ def test_mixed_data_runs_real_training_and_gsm_callback(prepared, tmp_path, monk
         return {"count": len(rows), "accuracy": 0, "seconds": 0}
 
     monkeypatch.setattr(gsm8k_evaluation, "evaluate_gsm8k", generate)
-    monkeypatch.setattr(records, "export_run", lambda *a: output)
     monkeypatch.setattr(records, "environment", lambda: {})
+    monkeypatch.setattr(records, "export_run", lambda directory: directory)
     steps, evaluator = gsm8k_evaluation.development_evaluator(
         model,
         Tokenizer(),
@@ -299,7 +299,6 @@ def test_gpu_validation_receives_both_prepared_sources(prepared, tmp_path, monke
         root,
         config,
         lambda: Budget(1000),
-        tmp_path / "reports",
         prepared_data=combined,
         overfit_steps=300,
     )

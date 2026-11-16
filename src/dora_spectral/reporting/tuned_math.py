@@ -2,8 +2,11 @@
 
 import hashlib
 import json
+from pathlib import Path
 
 from dora_spectral.common.io import read_json, write_csv, write_json
+from dora_spectral.common.provenance import record_provenance
+from dora_spectral.reporting.comparisons import comparison_report, pyplot
 from dora_spectral.reporting.curves import plot_learning_curves
 from dora_spectral.reporting.results import finished, load_test_results
 from dora_spectral.reporting.statistics import summarize_contrasts
@@ -35,16 +38,17 @@ def measurement_rows(directory, plan, selected):
                     *range(epoch, plan["horizon"] + 1, epoch),
                 }
             )
-            paths = []
-            for step in points:
-                names = ["metamathqa-development"]
-                if step % epoch == 0:
-                    names.append("gsm8k-development")
-                if step == plan["horizon"]:
-                    names.append("metamathqa-development-full")
-                paths.extend(
-                    root / "measurements" / name / f"step-{step}" / "metrics.json" for name in names
-                )
+            schedule = {
+                "metamathqa-development": points,
+                "gsm8k-development": range(0, plan["horizon"] + 1, epoch),
+                "gsm8k-development-subset": plan.get("accuracy_steps", []),
+                "metamathqa-development-full": [plan["horizon"]],
+            }
+            paths = [
+                root / "measurements" / name / f"step-{step}" / "metrics.json"
+                for name, steps in schedule.items()
+                for step in steps
+            ]
             for path in paths:
                 if not path.exists():
                     raise ValueError(f"missing scheduled confirmation measurement: {path}")
@@ -174,6 +178,7 @@ def analyze(directory, plan, resamples=10000):
             "bootstrap_resamples": resamples,
             "practical_margin_pp": plan["practical_margin_pp"],
             "test_count": 1319,
+            "base_reference": read_json(directory / "test/BASE/metrics.json"),
             "interval_scope": (
                 "Seed intervals condition on test questions and selected settings; "
                 "item bootstrap conditions on trained models."
@@ -184,8 +189,11 @@ def analyze(directory, plan, resamples=10000):
     for name, metrics in (
         ("metamathqa-development", ("answer_nll",)),
         ("gsm8k-development", ("accuracy", "answer_nll")),
+        ("gsm8k-development-subset", ("accuracy",)),
     ):
         subset = [row for row in rows if row["measurement"] == name]
+        if not subset and name == "gsm8k-development-subset" and "accuracy_steps" not in plan:
+            continue
         if not subset:
             raise ValueError(f"missing confirmation measurements: {name}")
         figures = output / "figures" / name
@@ -195,5 +203,149 @@ def analyze(directory, plan, resamples=10000):
     write_csv(
         output / "measurements.csv", rows, fields=sorted({key for row in rows for key in row})
     )
-    write_csv(output / "convergence.csv", convergence_rows(rows, plan["convergence_ratios"]))
+    convergence = convergence_rows(rows, plan["convergence_ratios"])
+    write_csv(output / "convergence.csv", convergence)
+    convergence_plot(convergence, output / "figures" / "convergence.png")
+    search_report(directory, output, plan, selected)
+    comparison_report(
+        directory,
+        output,
+        plan["conditions"],
+        table,
+        read_json(output / "statistics.json")["contrasts"],
+        plan["practical_margin_pp"],
+    )
+    record_provenance(output, Path(__file__), overwrite=True)
     print(f"Analysis: {output}")
+
+
+def search_report(directory, output, plan, selected):
+    """Report screening and promoted endpoints; absent failed trials are never scored as zero."""
+    import math
+
+    plt = pyplot()
+
+    rows = []
+    columns = min(4, len(plan["conditions"]))
+    figure, axes = plt.subplots(
+        math.ceil(len(plan["conditions"]) / columns),
+        columns,
+        figsize=(4 * columns, 3.5 * math.ceil(len(plan["conditions"]) / columns)),
+        constrained_layout=True,
+        squeeze=False,
+    )
+    for axis, condition in zip(axes.flat, plan["conditions"], strict=False):
+        root = directory / "tuning" / condition
+        promoted = read_json(root / "promotions.json")["learning_rates"]
+        for stage, step, rates in (
+            ("screen", plan["epoch_steps"], plan["learning_rates"]),
+            ("finalist", plan["horizon"], promoted),
+        ):
+            points = []
+            for lr in rates:
+                candidate = root / f"lr-{lr:g}"
+                path = (
+                    candidate / "measurements/gsm8k-development" / f"step-{step}" / "metrics.json"
+                )
+                failure = candidate / "numerical-failure.json"
+                if not path.exists() and not failure.exists():
+                    raise ValueError(f"missing tuning outcome: {path}")
+                metrics = read_json(path) if path.exists() else {}
+                rows.append(
+                    {
+                        "condition": condition,
+                        "learning_rate": lr,
+                        "stage": stage,
+                        "step": step,
+                        "status": "complete" if metrics else "numerical_failure",
+                        "accuracy": metrics.get("accuracy"),
+                        "answer_nll": metrics.get("answer_nll"),
+                        "selected": lr == selected[condition]["learning_rate"],
+                        "promoted": lr in promoted,
+                        "boundary_winner": selected[condition]["boundary"],
+                        "failure": read_json(failure)["reason"] if failure.exists() else None,
+                    }
+                )
+                if metrics:
+                    points.append((lr, metrics["accuracy"]))
+            if points:
+                points.sort()
+                axis.plot(
+                    [row[0] for row in points], [row[1] for row in points], marker="o", label=stage
+                )
+        winner = selected[condition]
+        endpoint = next(
+            row for row in winner["finalists"] if row["learning_rate"] == winner["learning_rate"]
+        )
+        axis.scatter(
+            [winner["learning_rate"]],
+            [endpoint["accuracy"]],
+            marker="*",
+            s=140,
+            color="black",
+            label="Selected",
+        )
+        axis.set(
+            xscale="log",
+            xlabel="Learning rate",
+            ylabel="GSM8K development accuracy (%)",
+            title=condition,
+            ylim=(0, 100),
+        )
+        axis.legend(fontsize=7)
+        if winner["numerical_failures"]:
+            axis.text(
+                0.02,
+                0.02,
+                f"Numerical failures: {len(winner['numerical_failures'])}",
+                transform=axis.transAxes,
+                fontsize=7,
+            )
+    for axis in list(axes.flat)[len(plan["conditions"]) :]:
+        axis.remove()
+    figure.suptitle("LR search; fixed gamma\nScreen: epoch 1; finalists: epoch 3")
+    figure.savefig(output / "figures/lr-search.png")
+    plt.close(figure)
+    write_csv(output / "lr-search.csv", rows)
+
+
+def convergence_plot(rows, path):
+    """Display observed threshold crossings and unreached runs without interpolating."""
+    plt = pyplot()
+
+    ratios = sorted({row["target_ratio"] for row in rows}, reverse=True)
+    conditions = sorted({row["condition"] for row in rows})
+    figure, axes = plt.subplots(
+        1, len(ratios), figsize=(6 * len(ratios), 4), constrained_layout=True, squeeze=False
+    )
+    for axis, ratio in zip(axes.flat, ratios, strict=True):
+        for index, condition in enumerate(conditions):
+            subset = [
+                row
+                for row in rows
+                if row["condition"] == condition and row["target_ratio"] == ratio
+            ]
+            for reached, marker in ((True, "o"), (False, "x")):
+                values = [
+                    row["first_observed_step"] if reached else row["last_observed_step"]
+                    for row in subset
+                    if row["reached"] == reached
+                ]
+                axis.scatter(
+                    values,
+                    [index] * len(values),
+                    marker=marker,
+                    label=("Reached" if reached else "Unreached at last observation")
+                    if index == 0
+                    else None,
+                )
+        axis.set(
+            yticks=range(len(conditions)),
+            yticklabels=conditions,
+            xlabel="Optimizer steps",
+            title=f"Loss target: {ratio:.0%} of initial loss",
+        )
+        axis.legend(fontsize=7)
+    figure.suptitle("First observed MetaMathQA loss crossings; each point is a seed")
+    figure.savefig(path)
+    plt.close(figure)

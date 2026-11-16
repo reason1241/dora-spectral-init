@@ -112,4 +112,5 @@ and preserving checkpoints for resume.
 The earlier pipeline/study wrapper scripts, polling helpers, and Telegram alerts
 have been retired. Their original source and detailed instructions remain in Git;
 see [the historical reference](HISTORICAL_RESULTS.md#retired-launchers). Historical
-study modules and YAML recipes remain for existing analysis dependencies.
+execution modules and YAML recipes remain pending retirement. Historical reporting
+has an independent [analysis command](HISTORICAL_RESULTS.md#offline-analysis).

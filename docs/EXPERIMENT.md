@@ -80,7 +80,9 @@ The source is grouped by responsibility; see the [source layout](../src/dora_spe
 - [study.py](../src/dora_spectral/workflows/study.py) implements pilot, freeze, screening, promotion,
   selection, fresh-seed confirmation, automatic runtime tracking, and official-test orchestration.
 - [analysis.py](../src/dora_spectral/reporting/analysis.py) validates paired test evidence and writes
-  statistics, CSV tables, and scientific figures when explicitly requested through `analyze`.
+  statistics, CSV tables, and scientific figures. Use the standalone
+  [historical analysis command](HISTORICAL_RESULTS.md#offline-analysis) to read saved
+  evidence independently of study execution.
 - [tests/reference.py](../tests/reference.py) contains the dense mathematical
   reference used by tests and the [initialization notebook](../notebooks/01_initialization_checks.ipynb).
 

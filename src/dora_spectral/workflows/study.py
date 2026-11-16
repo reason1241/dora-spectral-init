@@ -17,6 +17,12 @@ from dora_spectral.common.provenance import source_hashes
 from dora_spectral.common.schedules import tracking_settings
 from dora_spectral.common.streams import STREAM_VERSION
 from dora_spectral.reporting.export import environment, export_run, utc_now
+from dora_spectral.reporting.historical import (
+    ledger,
+    runtime_accounting,
+    study_conditions,
+)
+from dora_spectral.reporting.historical import runtime_by_stage as runtime_by_stage
 from dora_spectral.workflows.config import (
     DEFAULT_CONDITIONS,
     condition_settings,
@@ -28,13 +34,6 @@ from dora_spectral.workflows.config import (
 CONDITIONS = DEFAULT_CONDITIONS
 CONTROLLED = CONDITIONS[:6]
 DORA = ("D-S", "D-R", "E-S", "E-R")
-
-
-def study_conditions(manifest):
-    configured = condition_settings(manifest["config"])
-    if manifest.get("conditions", configured) != configured:
-        raise ValueError("study conditions differ from the saved configuration")
-    return configured
 
 
 def read_json(path):
@@ -541,37 +540,6 @@ def diagnostic_jobs(manifest):
         for condition in ("E-S", "E-R", "D-S", "D-R")
         if condition in paired
     ]
-
-
-def ledger(directory):
-    path = directory / "ledger.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
-
-
-def runtime_by_stage(directory):
-    """Sum recorded timers only; old manual charges are not measured runtime."""
-
-    def checked(seconds):
-        if not math.isfinite(seconds) or seconds < 0:
-            raise ValueError("recorded runtime must be finite and nonnegative")
-        return seconds
-
-    costs = {"validation": checked(read_json(directory / "validation-evidence.json")["seconds"])}
-    for row in ledger(directory):
-        if "directory" in row:
-            costs[row["phase"]] = costs.get(row["phase"], 0) + checked(row["seconds"])
-    return costs
-
-
-def runtime_accounting(directory):
-    return {
-        "measured_runtime_hours": sum(runtime_by_stage(directory).values()) / 3600,
-        "allocated_gpu_hours": None,
-        "scope": (
-            "Selected validation and recorded child-job wall time. Earlier runs, idle "
-            "allocation, and unrecorded terminations are excluded; total allocation is unknown."
-        ),
-    }
 
 
 def measured_rates(directory, manifest):

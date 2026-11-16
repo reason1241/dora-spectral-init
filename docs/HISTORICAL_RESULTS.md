@@ -69,9 +69,44 @@ Use a separate checkout for historical execution. For example, replace
 git worktree add --detach ../dora-spectral-historical RECORDED_REVISION
 ```
 
-The historical `workflows/study.py`, `workflows/experiment.py`,
-`workflows/config.py`, and `reporting/analysis.py` remain in the current tree while
-historical analysis is separated from execution. New work uses the Python
+The historical `workflows/study.py`, `workflows/experiment.py`, and
+`workflows/config.py` remain pending removal. Historical analysis now reads saved
+evidence independently of those execution modules. New work uses the Python
 experiments in the [run guide](RUN_STUDY.md). Historical reports, YAML recipes,
 and raw evidence were preserved during launcher removal. The Git-ignored local
 notification-credentials file, if present, is not part of the tracked cleanup.
+
+## Offline analysis
+
+Historical studies use `study.json`, selections, confirmation summaries,
+predictions, measurements, diagnostics, and ledgers. They have a separate analysis
+entry point from the new Python experiments:
+
+```bash
+.venv/bin/python -m dora_spectral.reporting.analysis \
+  --directory reports/mchoi345/study-main \
+  --output outputs/historical-analysis/study-main \
+  --resamples 10000 --two-way
+```
+
+An explicit new `--output` destination preserves the original report tree. Without
+it, analysis uses the existing report-analysis destination, as the earlier command
+did. `--two-way` adds paired seed/question bootstrap intervals; seed and question
+intervals are always reported.
+
+Analysis imports NumPy, SciPy, Matplotlib, and PyYAML for the saved YAML config copy.
+It does not import Torch, Transformers, PEFT, dataset loading, training, or study
+execution. Saved config copies, frozen identities, selections, test provenance and
+versions, full shared settings, question pairing, strict answer scoring, and runtime
+ledger definitions are checked against the saved evidence, not current training
+code or installed model-library versions. No checkpoint or base model is required.
+
+The read-only reader is `reporting/historical.py`; charts and tables remain in
+`reporting/analysis.py`. The new experiments continue to use their own report paths.
+
+Migration verification reproduced all eight local studies against a pre-extraction
+baseline with 100 bootstrap resamples and two-way intervals. Summary values matched
+apart from the updated analysis-source fingerprint, and every generated CSV/PNG
+matched byte for byte. Both runs wrote only to temporary destinations; the original
+reports were unchanged. The smaller resample count was for implementation comparison;
+the command above retains the normal 10,000-resample reporting setting.

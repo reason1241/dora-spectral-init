@@ -1,5 +1,6 @@
 """Validate completed studies and produce CSV tables, reports, and figures."""
 
+import argparse
 import importlib.metadata
 import json
 import math
@@ -7,45 +8,23 @@ from pathlib import Path
 
 import numpy as np
 
-from dora_spectral.common.io import write_csv
+from dora_spectral.common.conditions import DEFAULT_CONDITIONS
+from dora_spectral.common.io import read_json, write_csv, write_json
+from dora_spectral.common.provenance import source_hashes
 from dora_spectral.reporting.curves import learning_curve_rows, plot_learning_curves
 from dora_spectral.reporting.export import report_directory
-from dora_spectral.reporting.results import load_test_results
-from dora_spectral.reporting.statistics import summarize_contrasts
-from dora_spectral.tasks.gsm8k import parse_answer
-from dora_spectral.workflows.config import study_mode
-from dora_spectral.workflows.study import (
-    CONTROLLED,
-    complete,
-    read_json,
+from dora_spectral.reporting.historical import (
+    load_confirmed,
+    read_study,
     runtime_accounting,
     runtime_by_stage,
     sha,
-    sources,
     study_conditions,
-    test_jobs,
-    write_json,
+    study_mode,
 )
+from dora_spectral.reporting.statistics import summarize_contrasts
 
-
-def load_confirmed(directory, manifest):
-    selected = read_json(directory / "selection.json")
-    if selected["study_sha256"] != sha(directory / "study.json"):
-        raise ValueError("selection is not bound to this study")
-    plan = read_json(directory / "confirmation-plan.json")
-    if plan["selection_sha256"] != sha(directory / "selection.json"):
-        raise ValueError("selected settings changed after confirmation")
-    for specification in test_jobs(directory, manifest):
-        if not complete(directory, manifest, specification, verify=True):
-            raise ValueError("every locked test result must be complete before analysis")
-    return load_test_results(
-        directory,
-        manifest,
-        selected,
-        study_conditions(manifest),
-        parse_answer=parse_answer,
-        expected_ids=range(1319),
-    )
+CONTROLLED = DEFAULT_CONDITIONS[:6]
 
 
 def diagnostic_records(path):
@@ -103,7 +82,7 @@ def figures(directory, output, manifest, contrasts, selected):
         axis.legend(loc="best", fontsize=8)
         figure.savefig(output / f"{filename}.png")
         plt.close(figure)
-    if study_mode(manifest["config"]) != "fixed":
+    if study_mode(manifest) != "fixed":
         columns = min(4, len(active))
         rows = math.ceil(len(active) / columns)
         figure, axes = plt.subplots(
@@ -261,7 +240,7 @@ def failure_records(directory):
     return failures
 
 
-def analyze(directory, manifest, resamples=10000, two_way=False):
+def analyze(directory, manifest, resamples=10000, two_way=False, *, output=None):
     correct, table, selected = load_confirmed(directory, manifest)
     contrasts = summarize_contrasts(
         correct,
@@ -272,15 +251,19 @@ def analyze(directory, manifest, resamples=10000, two_way=False):
     )
     user = manifest.get("environment", {}).get("user")
     output = (
-        directory / "analysis"
-        if directory.resolve().is_relative_to(Path("reports").resolve())
-        else report_directory(directory, user=user) / "analysis"
+        Path(output)
+        if output is not None
+        else (
+            directory / "analysis"
+            if directory.resolve().is_relative_to(Path("reports").resolve())
+            else report_directory(directory, user=user) / "analysis"
+        )
     )
     output.mkdir(parents=True, exist_ok=True)
     summary = {
         "contrasts": contrasts,
         "conditions": study_conditions(manifest),
-        "study_mode": study_mode(manifest["config"]),
+        "study_mode": study_mode(manifest),
         "rank": manifest["config"]["rank"],
         "comparison": comparison_label(manifest),
         "tracking": manifest["config"].get("tracking", {}),
@@ -292,7 +275,7 @@ def analyze(directory, manifest, resamples=10000, two_way=False):
         "bootstrap_resamples": resamples,
         "bootstrap_seed": 722,
         "selection_sha256": sha(directory / "selection.json"),
-        "analysis_source_sha256": sources(),
+        "analysis_source_sha256": source_hashes(),
         "analysis_versions": {
             name: importlib.metadata.version(name) for name in ("numpy", "scipy", "matplotlib")
         },
@@ -408,3 +391,24 @@ def analyze(directory, manifest, resamples=10000, two_way=False):
     figures(directory, output / "figures", manifest, contrasts, selected)
     print(f"Analysis data and figures: {output}")
     return summary
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--directory", type=Path, required=True, help="saved historical study root")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="analysis destination; defaults to the report analysis directory",
+    )
+    parser.add_argument("--resamples", type=int, default=10000)
+    parser.add_argument("--two-way", action="store_true")
+    args = parser.parse_args(argv)
+    analyze(
+        args.directory, read_study(args.directory), args.resamples, args.two_way, output=args.output
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

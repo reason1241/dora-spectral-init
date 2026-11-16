@@ -108,6 +108,15 @@ htmlcov/
 data/
 runs/
 outputs/
+archives/
 logs/
 checkpoints/
 *.safetensors
+
+# Share preparation metadata, without tracking prepared examples.
+!reports/**/data/
+!reports/**/data/prepared.json
+!reports/**/data/test-prepared.json
+
+# Local lock when analyzing a shared report tree.
+reports/**/experiment.lock

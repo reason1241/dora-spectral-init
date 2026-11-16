@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 
-from dora_spectral.workflows.config import tracking_settings
+from dora_spectral.common.schedules import tracking_settings
 
 
 def read_json(path):

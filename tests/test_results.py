@@ -120,6 +120,9 @@ class BlockExecutionImports(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, BlockExecutionImports())
 from dora_spectral.reporting.results import load_test_results
+from dora_spectral.reporting.curves import learning_curve_rows
+from dora_spectral.common.schedules import tracking_settings
+assert tracking_settings({}, 6, 2, 10)["loss"] == {"steps": [], "examples": 10}
 from dora_spectral.reporting.fixed_setting_report import analyze_fixed
 from dora_spectral.reporting.statistics import summarize_contrasts
 import numpy as np

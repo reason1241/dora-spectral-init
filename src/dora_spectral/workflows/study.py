@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 from dora_spectral.common.provenance import source_hashes
+from dora_spectral.common.schedules import tracking_settings
 from dora_spectral.common.streams import STREAM_VERSION
 from dora_spectral.reporting.export import environment, export_run, utc_now
 from dora_spectral.workflows.config import (
@@ -21,7 +22,6 @@ from dora_spectral.workflows.config import (
     condition_settings,
     search_settings,
     study_mode,
-    tracking_settings,
     validate_config,
 )
 

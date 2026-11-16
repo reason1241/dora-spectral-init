@@ -11,10 +11,10 @@ from torch.nn import functional as F
 
 from dora_spectral.adapters.model import adapter_state, load_adapter_state
 from dora_spectral.common.io import write_json as write_json
+from dora_spectral.common.schedules import resolve_steps
 from dora_spectral.common.streams import data_order_stream
 from dora_spectral.engine.data import collate
 from dora_spectral.engine.diagnostics import MovementRecorder, counterfactual
-from dora_spectral.workflows.config import resolve_steps
 
 
 class NumericalFailure(RuntimeError):

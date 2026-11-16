@@ -3,6 +3,7 @@
 import json
 import math
 
+from dora_spectral.common.schedules import tracking_settings
 from dora_spectral.engine.training import (
     measure_time,
     train,
@@ -10,7 +11,6 @@ from dora_spectral.engine.training import (
 )
 from dora_spectral.evaluation import answer_nll, evaluation_state
 from dora_spectral.tasks.gsm8k import evaluate_gsm8k as evaluate
-from dora_spectral.workflows.config import tracking_settings
 
 
 def schedules(config, train_rows, development_rows):

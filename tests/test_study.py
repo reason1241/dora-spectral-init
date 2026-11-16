@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+from dora_spectral.common.schedules import tracking_settings
 from dora_spectral.reporting.analysis import analyze
 from dora_spectral.workflows import study
-from dora_spectral.workflows.config import tracking_settings
 
 REDUCED_FIXED = {
     "conditions": ["A-S", "A-R", "D-S", "D-R"],

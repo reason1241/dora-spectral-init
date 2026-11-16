@@ -9,9 +9,9 @@ from pathlib import Path
 
 import numpy as np
 
-from dora_spectral.engine.data import parse_answer
 from dora_spectral.reporting.curves import learning_curve_rows, plot_learning_curves
 from dora_spectral.reporting.export import report_directory
+from dora_spectral.tasks.gsm8k import parse_answer
 from dora_spectral.workflows.config import condition_settings, study_mode
 from dora_spectral.workflows.study import (
     CONDITIONS,

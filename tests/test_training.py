@@ -6,14 +6,14 @@ import torch
 from transformers import Qwen2Config, Qwen2ForCausalLM
 
 from dora_spectral.adapters.model import CONDITIONS, adapter_state, attach, load_adapter_state
-from dora_spectral.engine.data import (
-    collate,
+from dora_spectral.engine.data import collate
+from dora_spectral.engine.training import Budget, epoch_windows, target_loss, train
+from dora_spectral.tasks.gsm8k import (
     encode_example,
     parse_answer,
     score_answer,
     split_examples,
 )
-from dora_spectral.engine.training import Budget, epoch_windows, target_loss, train
 
 
 class Tokenizer:

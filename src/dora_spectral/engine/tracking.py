@@ -1,40 +1,18 @@
 """Scheduled development measurements, separate from finalist selection."""
 
-import contextlib
 import json
 import math
-import random
 
-import numpy as np
 import torch
 
 from dora_spectral.engine.training import (
-    answer_nll,
-    evaluate,
     measure_time,
     train,
     write_json,
 )
+from dora_spectral.evaluation import answer_nll, evaluation_state
+from dora_spectral.tasks.gsm8k import evaluate_gsm8k as evaluate
 from dora_spectral.workflows.config import tracking_settings
-
-
-@contextlib.contextmanager
-def evaluation_state(model, tokenizer):
-    """Evaluation must not alter the next training update, including on interruption."""
-    modes = [(module, module.training) for module in model.modules()]
-    cache, padding = model.config.use_cache, tokenizer.padding_side
-    python_rng, numpy_rng = random.getstate(), np.random.get_state()
-    devices = sorted({p.device.index for p in model.parameters() if p.is_cuda})
-    try:
-        with torch.random.fork_rng(devices=devices):
-            yield
-    finally:
-        for module, mode in modes:
-            module.training = mode
-        model.config.use_cache = cache
-        tokenizer.padding_side = padding
-        random.setstate(python_rng)
-        np.random.set_state(numpy_rng)
 
 
 def schedules(config, train_rows, development_rows):

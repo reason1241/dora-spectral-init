@@ -23,12 +23,12 @@ from dora_spectral.engine.data import collate
 from dora_spectral.engine.diagnostics import adapter_layers, effective_weight
 from dora_spectral.engine.training import (
     Budget,
-    answer_nll,
-    evaluate,
-    load_model,
     train,
     write_json,
 )
+from dora_spectral.evaluation import answer_nll
+from dora_spectral.models import load_model
+from dora_spectral.tasks.gsm8k import evaluate_gsm8k as evaluate
 from dora_spectral.workflows.experiment import (
     load_prepared,
     record_invocation,
@@ -141,7 +141,13 @@ def validate(args, config):
         config["pad_id"] = tokenizer.pad_token_id
         probe = collate(examples["train"][:2], config["pad_id"], "cuda")
         mask = probe["attention_mask"].bool().cpu()
-        model = load_model(config, prepared, "cuda").eval()
+        model = load_model(
+            config["model"],
+            revision=prepared["model_revision"],
+            device="cuda",
+            attention_backend=config["attention_backend"],
+            gradient_checkpointing=config["gradient_checkpointing"],
+        ).eval()
         with torch.no_grad():
             baseline = model(
                 input_ids=probe["input_ids"], attention_mask=probe["attention_mask"]
@@ -174,7 +180,13 @@ def validate(args, config):
         initializations = {}
         for condition in CONDITIONS:
             budget.check(reserve=120)
-            model = load_model(config, prepared, "cuda").eval()
+            model = load_model(
+                config["model"],
+                revision=prepared["model_revision"],
+                device="cuda",
+                attention_backend=config["attention_backend"],
+                gradient_checkpointing=config["gradient_checkpointing"],
+            ).eval()
             audit = attach(model, condition, config["rank"], 1, 0, cache)
             with torch.no_grad():
                 logits = model(
@@ -213,7 +225,13 @@ def validate(args, config):
             gc.collect()
             torch.cuda.empty_cache()
         result["gates"]["initialization_and_gradients"] = True
-        model = load_model(config, prepared, "cuda")
+        model = load_model(
+            config["model"],
+            revision=prepared["model_revision"],
+            device="cuda",
+            attention_backend=config["attention_backend"],
+            gradient_checkpointing=config["gradient_checkpointing"],
+        )
         attach(model, "E-S", config["rank"], 1, 0, cache)
         frozen = {
             name: module.base_layer.weight.detach().cpu().clone()
@@ -275,7 +293,13 @@ def validate(args, config):
         torch.cuda.empty_cache()
         expected_state = None
         for label in ("uninterrupted", "resumed"):
-            model = load_model(config, prepared, "cuda")
+            model = load_model(
+                config["model"],
+                revision=prepared["model_revision"],
+                device="cuda",
+                attention_backend=config["attention_backend"],
+                gradient_checkpointing=config["gradient_checkpointing"],
+            )
             attach(model, "E-R", config["rank"], 1, 0, cache)
             directory = args.directory / label
             if label == "resumed":

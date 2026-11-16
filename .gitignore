@@ -6,7 +6,8 @@
 ._*
 
 # Custom folder icons
-Icon
+Icon
+
 
 # Volume root files
 .DocumentRevisions-V100
@@ -106,6 +107,7 @@ htmlcov/
 .ruff_cache/
 data/
 runs/
+outputs/
 logs/
 checkpoints/
 *.safetensors

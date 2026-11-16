@@ -3,7 +3,9 @@
 | Package | Files and responsibilities |
 | --- | --- |
 | `adapters/` | `initialization.py`: spectral and matched-random factors. `model.py`: PEFT adapter construction, forward rules, and adapter state. |
-| `engine/` | `data.py`: splits, tokenization, batching, and answer parsing. `training.py`: optimization, checkpoints, and evaluation. `tracking.py`: scheduled development measurements and state preservation. `diagnostics.py`: effective-weight measurements and counterfactual probes. |
+| `engine/` | `data.py`: generic padding/batching. `training.py`: optimization and checkpoints. `tracking.py`: scheduled development measurements and state preservation. `diagnostics.py`: effective-weight measurements and counterfactual probes. |
+| `tasks/gsm8k.py` | GSM8K splits, formatting, encoding, scoring, and task evaluation. |
+| `models.py`, `evaluation.py` | Explicit model/tokenizer loading; task-independent NLL and generation. |
 | `workflows/` | `config.py`: search ranges and measurement schedules. `experiment.py`: prepare data and execute one run. `study.py`: staged search, selection, confirmation, and test access. `validation.py`: model and numerical correctness gates. |
 | `reporting/` | `export.py`: export run evidence and environment metadata. `analysis.py`: paired statistics and study reports. `curves.py`: learning-curve tables and plots. |
 | `common/` | `streams.py`: deterministic random streams. `numerics.py`: numerical comparison helpers. `provenance.py`: recursive package-source fingerprints. |

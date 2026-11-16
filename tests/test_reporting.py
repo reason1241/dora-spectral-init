@@ -160,6 +160,8 @@ def test_runner_automatically_exports_each_outcome(tmp_path, monkeypatch, outcom
 
     monkeypatch.chdir(tmp_path)
     config = {
+        "attention_backend": "sdpa",
+        "gradient_checkpointing": False,
         "model": "test-model",
         "dataset": "test-data",
         "model_revision": "model-revision",
@@ -192,7 +194,7 @@ def test_runner_automatically_exports_each_outcome(tmp_path, monkeypatch, outcom
         "from_pretrained",
         lambda *args, **kwargs: SimpleNamespace(eos_token="eos", pad_token_id=0),
     )
-    monkeypatch.setattr(experiment, "load_model", lambda *args: object())
+    monkeypatch.setattr(experiment, "load_model", lambda *args, **kwargs: object())
     monkeypatch.setattr(experiment, "attach", lambda *args: {"layers": []})
 
     def training(*args):

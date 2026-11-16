@@ -17,18 +17,18 @@ import yaml
 from dora_spectral.adapters.model import CONDITIONS, attach
 from dora_spectral.common.provenance import source_hashes
 from dora_spectral.common.streams import STREAM_VERSION, data_order_stream
-from dora_spectral.engine.data import encode_example, parse_answer, split_examples
 from dora_spectral.engine.tracking import record_evaluation, train_with_tracking
 from dora_spectral.engine.training import (
     Budget,
     BudgetExpired,
-    answer_nll,
-    evaluate,
-    load_model,
     train,
     write_json,
 )
+from dora_spectral.evaluation import answer_nll
+from dora_spectral.models import load_model
 from dora_spectral.reporting.export import environment, export_run, utc_now
+from dora_spectral.tasks.gsm8k import encode_example, parse_answer, prepare_examples
+from dora_spectral.tasks.gsm8k import evaluate_gsm8k as evaluate
 from dora_spectral.workflows.config import validate_config
 
 
@@ -52,39 +52,20 @@ def prepare(config, directory):
         },
         split="train",
     )
-    partitions = split_examples(list(dataset))
-    encoded = {
-        key: [encode_example(tokenizer, row) for row in rows] for key, rows in partitions.items()
-    }
-    excluded = [
-        row["id"] for row in encoded["train"] if len(row["input_ids"]) > config["max_length"]
-    ]
-    encoded["train"] = [
-        row for row in encoded["train"] if len(row["input_ids"]) <= config["max_length"]
-    ]
-    if len(encoded["pilot"]) != config["validation_examples"]:
-        raise ValueError("duplicate grouping changed pilot count; revise/freeze config explicitly")
-    if len(encoded["train"]) < 32:
-        raise ValueError("not enough training examples after length filtering")
-    for rows in partitions.values():
-        if any(parse_answer(row["answer"]) is None for row in rows):
-            raise ValueError("dataset contains an unparseable reference answer")
+    data = prepare_examples(
+        dataset,
+        tokenizer,
+        max_length=config["max_length"],
+        validation_examples=config["validation_examples"],
+    )
+    encoded = data.examples
     encoded_path = directory / "examples.json"
     write_json(encoded_path, encoded)
     saved = {
         "config": config,
         "model_revision": model_revision,
         "dataset_revision": dataset_revision,
-        "counts": {key: len(rows) for key, rows in encoded.items()},
-        "split_ids": {key: [row["id"] for row in rows] for key, rows in partitions.items()},
-        "excluded_training_ids": excluded,
-        "lengths": {
-            key: {
-                "max": max(len(row["input_ids"]) for row in rows),
-                "mean": sum(len(row["input_ids"]) for row in rows) / len(rows),
-            }
-            for key, rows in encoded.items()
-        },
+        **data.metadata,
         "examples_sha256": hashlib.sha256(encoded_path.read_bytes()).hexdigest(),
     }
     write_json(protocol_path, saved)
@@ -241,7 +222,13 @@ def run(args, config):
         tokenizer.pad_token = tokenizer.eos_token
         config["pad_id"] = tokenizer.pad_token_id
         with phase_time(invocation, "model_loading"):
-            model = load_model(config, prepared, "cuda")
+            model = load_model(
+                config["model"],
+                revision=prepared["model_revision"],
+                device="cuda",
+                attention_backend=config["attention_backend"],
+                gradient_checkpointing=config["gradient_checkpointing"],
+            )
         # Revision/rank cache is shared across candidate output directories.
         cache = args.data / "svd" / prepared["model_revision"] / str(config["rank"])
         with phase_time(invocation, "initialization"):
@@ -419,7 +406,13 @@ def score_test(args, config):
         tokenizer.pad_token = tokenizer.eos_token
         config = dict(config, pad_id=tokenizer.pad_token_id)
         with phase_time(invocation, "model_loading"):
-            model = load_model(config, prepared, "cuda")
+            model = load_model(
+                config["model"],
+                revision=prepared["model_revision"],
+                device="cuda",
+                attention_backend=config["attention_backend"],
+                gradient_checkpointing=config["gradient_checkpointing"],
+            )
         if checkpoint is not None:
             cache = args.data / "svd" / prepared["model_revision"] / str(config["rank"])
             with phase_time(invocation, "initialization_and_checkpoint_loading"):

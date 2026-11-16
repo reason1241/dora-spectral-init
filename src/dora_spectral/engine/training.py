@@ -12,7 +12,7 @@ from torch.nn import functional as F
 
 from dora_spectral.adapters.model import adapter_state, load_adapter_state
 from dora_spectral.common.streams import data_order_stream
-from dora_spectral.engine.data import collate, digest, parse_answer, prompt, score_answer
+from dora_spectral.engine.data import collate
 from dora_spectral.engine.diagnostics import MovementRecorder, counterfactual
 from dora_spectral.workflows.config import resolve_steps
 
@@ -110,21 +110,6 @@ def schedule_multiplier(step, horizon, warmup_fraction):
     if step < warmup:
         return (step + 1) / warmup
     return 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(1, horizon - warmup)))
-
-
-def load_model(config, prepared, device):
-    from transformers import AutoModelForCausalLM
-
-    model = AutoModelForCausalLM.from_pretrained(
-        config["model"],
-        revision=prepared["model_revision"],
-        torch_dtype=torch.bfloat16 if device == "cuda" else torch.float32,
-        attn_implementation=config["attention_backend"],
-    ).to(device)
-    model.config.use_cache = False
-    if config["gradient_checkpointing"]:
-        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-    return model
 
 
 def save_checkpoint(path, model, optimizer, step, metadata):
@@ -362,71 +347,4 @@ def train(
         clipping_fraction=sum(row["clipped"] for row in records) / len(records) if records else 0,
     )
     write_json(directory / "training-summary.json", result)
-    return result
-
-
-@torch.no_grad()
-def answer_nll(model, rows, config, budget, device="cuda"):
-    model.eval()
-    loss, count = 0.0, 0
-    for offset in range(0, len(rows), config["microbatch_size"]):
-        budget.check(reserve=30)
-        batch = collate(rows[offset : offset + config["microbatch_size"]], config["pad_id"], device)
-        logits = model(input_ids=batch["input_ids"], attention_mask=batch["attention_mask"]).logits
-        loss += target_loss(logits, batch["labels"]).item()
-        count += token_count(batch)
-    return loss / count
-
-
-@torch.no_grad()
-def evaluate(model, tokenizer, rows, config, directory, budget, device="cuda"):
-    model.eval()
-    predictions = []
-    began = time.monotonic()
-    model.config.use_cache = True
-    tokenizer.padding_side = "left"
-    for offset in range(0, len(rows), config["evaluation_batch_size"]):
-        budget.check(reserve=60)
-        examples = rows[offset : offset + config["evaluation_batch_size"]]
-        batch = tokenizer(
-            [prompt(row["question"]) for row in examples], padding=True, return_tensors="pt"
-        ).to(device)
-        output = model.generate(
-            **batch,
-            do_sample=False,
-            max_new_tokens=config["max_new_tokens"],
-            pad_token_id=tokenizer.pad_token_id,
-            eos_token_id=tokenizer.eos_token_id,
-        )
-        generated = output[:, batch["input_ids"].shape[1] :].tolist()
-        for row, tokens in zip(examples, generated, strict=True):
-            ended = tokenizer.eos_token_id in tokens
-            if ended:
-                tokens = tokens[: tokens.index(tokenizer.eos_token_id)]
-            truncated = not ended and len(tokens) >= config["max_new_tokens"]
-            text = tokenizer.decode(tokens, skip_special_tokens=True)
-            parsed = parse_answer(text)
-            predictions.append(
-                {
-                    "id": row["id"],
-                    "question_sha256": digest(row["question"]),
-                    "reference_answer": str(parse_answer(row["answer"])),
-                    "text": text,
-                    "parsed": str(parsed) if parsed is not None else None,
-                    "correct": score_answer(text, row["answer"], truncated),
-                    "truncated": truncated,
-                    "generated_tokens": len(tokens),
-                }
-            )
-        write_json(directory / "predictions.json", predictions)
-    result = {
-        "count": len(rows),
-        "accuracy": 100 * sum(r["correct"] for r in predictions) / len(rows),
-        "truncation_rate": sum(r["truncated"] for r in predictions) / len(rows),
-        "parse_failure_rate": sum(r["parsed"] is None for r in predictions) / len(rows),
-        "example_ids": [row["id"] for row in rows],
-        "decoding": {"do_sample": False, "max_new_tokens": config["max_new_tokens"]},
-        "seconds": time.monotonic() - began,
-    }
-    write_json(directory / "evaluation.json", result)
     return result

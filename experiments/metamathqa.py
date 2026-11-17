@@ -43,7 +43,7 @@ LEARNING_RATES = (1e-5, 2e-5, 2e-4, 5e-4, 2e-3)
 SETTINGS = RunSettings(
     model="Qwen/Qwen2.5-1.5B",
     model_revision="8faed761d45a263340a0528343f099c05c9a4323",
-    microbatch_size=16,
+    microbatch_size=8,
 )
 META_INTERVAL = 500
 META_SUBSET_SIZE = 500

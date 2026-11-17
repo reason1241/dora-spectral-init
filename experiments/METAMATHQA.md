@@ -13,7 +13,7 @@ in `settings.json` when preparing a new output directory.
 - Evaluate: GSM8K development for selection; official 1,319-example test for final outcomes.
 - Rank 16, query/value adapters, gamma 1, adapter dropout 0, FP32 adapters and BF16 backbone.
 - Maximum training length 1,024; greedy generation up to 512 tokens.
-- Three epochs, effective batch 32, microbatch 4, cosine schedule, 3% warmup, AdamW.
+- Three epochs, effective batch 32, microbatch 16, cosine schedule, 3% warmup, AdamW.
 - Conditions: A-S/A-R, D-S/D-R, E-S/E-R, L0 and D0. S/R have matched initial factor
   spectra. A is additive, D detaches the direction norm, E differentiates through it.
   L0/D0 are ordinary LoRA/detached DoRA references.

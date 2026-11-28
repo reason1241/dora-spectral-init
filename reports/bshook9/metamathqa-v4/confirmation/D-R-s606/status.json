@@ -1,0 +1,22 @@
+{
+  "started_at": "2026-11-26T14:32:17.502166+00:00",
+  "status": "complete",
+  "environment": {
+    "user": "bshook9",
+    "python": "3.11.17",
+    "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+    "git_commit": "2e773c33eaaf2c3ce514a0c42afe5c5401f69099",
+    "git_tracked_changes": "",
+    "packages": {
+      "torch": "2.6.0+cu126",
+      "transformers": "4.57.6",
+      "peft": "0.18.1",
+      "datasets": "3.6.0",
+      "numpy": "2.4.6"
+    }
+  },
+  "device": "cuda",
+  "device_name": "NVIDIA H100 80GB HBM3",
+  "seconds": 13551.873486489058,
+  "finished_at": "2026-11-26T18:18:14.601973+00:00"
+}

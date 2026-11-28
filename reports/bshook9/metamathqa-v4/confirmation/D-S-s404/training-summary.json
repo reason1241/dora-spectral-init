@@ -1,0 +1,8 @@
+{
+  "completed_steps": 9375,
+  "cumulative_examples": 300000,
+  "cumulative_input_tokens": 70788303,
+  "train_runtime": 13214.8537,
+  "peak_allocated_bytes": 41906891264,
+  "peak_reserved_bytes": 83032539136
+}

@@ -1,0 +1,7 @@
+{
+  "study_sha256": "60300483a8f647402c905c8527d48b1e4555ab73a10e81310cf1fbf150ddd8f9",
+  "learning_rates": [
+    2e-05,
+    1e-05
+  ]
+}

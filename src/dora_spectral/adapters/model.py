@@ -39,13 +39,33 @@ class ControlledVariant(LoraVariant):
     def __init__(self, rule):
         self.rule = rule
 
+    @torch.no_grad()
+    def merge_safe(self, module, active_adapter, orig_weight):
+        direction = self.direction_weight(module, active_adapter, orig_weight)
+        if self.rule != "additive":
+            direction = direction * self.magnitude_scale(module, active_adapter, direction)[:, None]
+        return direction.to(orig_weight.dtype)
+
     @staticmethod
     def merge_unsafe(*args, **kwargs):
-        raise NotImplementedError("evaluate controlled adapters unmerged")
+        raise NotImplementedError("use merge_and_unload(safe_merge=True) for controlled adapters")
 
     @staticmethod
     def unmerge(*args, **kwargs):
-        raise NotImplementedError("evaluate controlled adapters unmerged")
+        raise NotImplementedError("reload the checkpoint to restore the controlled adapter")
+
+    def direction_weight(self, module, active_adapter, base_weight):
+        a = module.lora_A[active_adapter].weight
+        b = module.lora_B[active_adapter].weight
+        return base_weight.float() + (
+            b @ a - module.lora_initial_B[active_adapter] @ module.lora_initial_A[active_adapter]
+        )
+
+    def magnitude_scale(self, module, active_adapter, direction):
+        norm = direction.norm(dim=1).clamp_min(1e-12)
+        if self.rule == "detached":
+            norm = norm.detach()
+        return module.lora_magnitude_vector[active_adapter].weight / norm
 
     def forward(self, module, *, active_adapter, x, result, **kwargs):
         a = module.lora_A[active_adapter]
@@ -56,14 +76,8 @@ class ControlledVariant(LoraVariant):
         )
         if self.rule == "additive":
             return result + delta
-        direction = module.base_layer.weight.float() + (
-            b.weight @ a.weight
-            - module.lora_initial_B[active_adapter] @ module.lora_initial_A[active_adapter]
-        )
-        norm = direction.norm(dim=1).clamp_min(1e-12)
-        if self.rule == "detached":
-            norm = norm.detach()
-        scale = module.lora_magnitude_vector[active_adapter].weight / norm
+        direction = self.direction_weight(module, active_adapter, module.base_layer.weight)
+        scale = self.magnitude_scale(module, active_adapter, direction)
         base = result if module.base_layer.bias is None else result - module.base_layer.bias
         return result + ((scale - 1) * base + scale * delta)
 

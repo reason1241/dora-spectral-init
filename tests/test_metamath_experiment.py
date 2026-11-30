@@ -27,6 +27,18 @@ def test_default_plan_and_condition_seed_filter(tmp_path, capsys):
     assert not (tmp_path / "untouched").exists()
     experiment.main(["confirm", "--conditions", "E-S", "--seeds", "101", "--dry-run"])
     assert json.loads(capsys.readouterr().out)["confirmation_runs"] == 1
+    experiment.main(["run", "--model-size", "7b", "--dry-run"])
+    comparison = json.loads(capsys.readouterr().out)
+    assert comparison["model"]["model"] == "Qwen/Qwen2.5-7B"
+    assert comparison["conditions"] == ["A-S", "A-R", "D-S", "D-R", "E-S", "E-R", "L0", "D0"]
+    assert comparison["confirmation_seeds"] == [606]
+    assert comparison["stop_after_epochs"] == 1 and comparison["model"]["epochs"] == 3
+    assert comparison["screening_runs"] == 0 and comparison["confirmation_runs"] == 8
+    command = ["run", "--model-size", "7b", "--stop-after-epochs", "2"]
+    experiment.main([*command, "--seeds", "101", "606", "--dry-run"])
+    comparison = json.loads(capsys.readouterr().out)
+    assert comparison["stop_after_epochs"] == 2 and comparison["model"]["epochs"] == 3
+    assert comparison["confirmation_seeds"] == [101, 606] and comparison["confirmation_runs"] == 16
 
 
 @pytest.fixture
@@ -84,7 +96,7 @@ def toy(tmp_path, monkeypatch):
             checkpoint = latest_checkpoint(root.parents[2])
             step = read_json(checkpoint / "trainer_state.json")["global_step"] if checkpoint else 0
             early = step <= 1
-            count = {1e-5: (4 if early else 1), 2e-4: (3 if early else 4), 2e-3: 0}[
+            count = {1e-5: (4 if early else 1), 2e-5: 3, 2e-4: (3 if early else 4), 2e-3: 0}[
                 config["learning_rate"]
             ]
         else:
@@ -126,6 +138,36 @@ def toy(tmp_path, monkeypatch):
         resamples=100,
     )
     return args, prepared, examples
+
+
+@pytest.mark.parametrize("stop_after_epochs", [1, 2])
+def test_7b_comparison_stops_at_requested_epoch_with_full_scheduler(
+    toy, monkeypatch, stop_after_epochs
+):
+    from dora_spectral.reporting.report import selections
+
+    args, _, _ = toy
+    args.model_size = "7b"
+    args.stop_after_epochs = stop_after_epochs
+    args.conditions = list(experiment.LEARNING_RATES_7B)
+    args.seeds = [606]
+    monkeypatch.setattr(experiment, "tune", lambda *a: pytest.fail("7B repeated tuning"))
+    experiment.execute(args, lambda: Budget(1000))
+    plan = read_json(args.directory / "settings.json")
+    assert plan["epoch_steps"] == 1 and plan["horizon"] == stop_after_epochs
+    assert plan["config"]["epochs"] == 3 and plan["config"]["microbatch_size"] == 2
+    assert plan["snapshot_steps"] == list(range(1, stop_after_epochs + 1))
+    assert plan["conditions"] == args.conditions
+    selected = selections(args.directory, plan)
+    for condition, lr in experiment.LEARNING_RATES_7B.items():
+        assert selected[condition] == {"learning_rate": lr, "gamma": 1.0}
+        run = args.directory / "confirmation" / f"{condition}-s606"
+        metadata = read_json(run / "run.json")
+        assert metadata["config"]["model"] == "Qwen/Qwen2.5-7B"
+        assert metadata["config"]["learning_rate"] == lr
+        state = read_json(run / f"checkpoint-{stop_after_epochs}/trainer_state.json")
+        assert (state["global_step"], state["max_steps"]) == (stop_after_epochs, 3)
+        assert (args.directory / "test" / run.name / "metrics.json").is_file()
 
 
 def test_tuned_workflow_resume_test_and_offline_analysis(toy, monkeypatch):

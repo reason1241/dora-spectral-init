@@ -1,0 +1,20 @@
+{
+  "started_at": "2026-12-02T19:32:22.256314+00:00",
+  "status": "complete",
+  "environment": {
+    "user": "mchoi345",
+    "python": "3.11.15",
+    "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+    "git_commit": "b3386cbb9dddd472131af9a27ac2f13aeaa2bc65",
+    "git_tracked_changes": "",
+    "packages": {
+      "torch": "2.7.1+cu128",
+      "transformers": "4.57.6",
+      "peft": "0.18.1",
+      "datasets": "3.6.0",
+      "numpy": "2.4.6"
+    }
+  },
+  "seconds": 2332.547936637886,
+  "finished_at": "2026-12-02T20:11:18.338165+00:00"
+}

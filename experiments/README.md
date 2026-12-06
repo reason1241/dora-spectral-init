@@ -29,3 +29,23 @@ requires the requested run's completed checkpoint; analysis requires all paired 
 Preparation, analysis and dry runs do not require a GPU. The two recipes use the same
 measurement record format and reporter. See [run commands](../docs/RUN_STUDY.md),
 [artifacts and sharing](../docs/OUTPUTS.md), and [verification](../docs/TEST_PLAN.md).
+
+## Inference cost
+
+On a single H100, pass a Trainer checkpoint from a run with `run.json` beside the
+checkpoint directory. This uses the checkpoint's model revision and adapter settings.
+
+```bash
+.venv/bin/python -m experiments.inference_cost \
+  outputs/metamathqa-es-er-mb8/confirmation/E-S-s606/checkpoint-9375 \
+  --output outputs/inference/E-S-s606.json
+```
+
+The benchmark uses identical synthetic inputs for the base model, the unmerged adapter,
+and the same adapter merged into the model weights. Default batch size is 1 with a 256-token
+prompt and exactly 32 generated tokens. It records synchronized CUDA wall time for the
+prompt forward pass and for generation including prefill, using 5 warmups and 20 repeats.
+The JSON contains individual timings, median and p95 latency, peak allocated GPU memory,
+generation throughput, and a prefill logit comparison between unmerged and merged modes.
+Checkpoint loading and merging happen outside the timed sections. These measurements
+describe the repository's PyTorch/PEFT implementation.

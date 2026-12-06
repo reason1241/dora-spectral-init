@@ -50,6 +50,8 @@ def test_controlled_forward_and_gradients_match_reference(rule, initialization):
             atol=5e-6,
             rtol=5e-5,
         )
+    actual.merge(safe_merge=True)
+    torch.testing.assert_close(actual.get_base_layer()(x), right, atol=3e-6, rtol=3e-5)
 
 
 @pytest.mark.parametrize("rule", ["additive", "detached"])

@@ -1,0 +1,18 @@
+{
+  "inputs": {
+    "tokenizer": {
+      "model": "Qwen/Qwen2.5-7B",
+      "model_revision": "d149729398750b98c0af14eb82c78cfe92750796"
+    },
+    "evaluation": {
+      "dataset": "openai/gsm8k",
+      "revision": "740312add88f781978c0658806c59bc2815b9866",
+      "split": "train",
+      "sample_size": null,
+      "seed": 42,
+      "development_groups": 0
+    }
+  },
+  "count": 1319,
+  "fingerprint": "5cc5553164be2baa"
+}

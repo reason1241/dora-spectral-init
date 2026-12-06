@@ -30,6 +30,24 @@ Preparation, analysis and dry runs do not require a GPU. The two recipes use the
 measurement record format and reporter. See [run commands](../docs/RUN_STUDY.md),
 [artifacts and sharing](../docs/OUTPUTS.md), and [verification](../docs/TEST_PLAN.md).
 
+## Qwen2.5-7B model-size comparison
+
+```bash
+.venv/bin/python -m experiments.metamathqa run --model-size 7b \
+  --stop-after-epochs 1 --seeds 606
+bash scripts/benchmark_inference.sh 7b 606
+```
+
+The 7B comparison defaults to all eight conditions (A-S, A-R, D-S, D-R, E-S, E-R, L0, D0)
+with seed 606. Each condition uses its selected 1.5B learning rate and the three-epoch cosine
+schedule. The frozen settings record the rates and their source reports.
+`--stop-after-epochs 1` stops training after 3,125 updates, with a microbatch of 2 and an
+effective batch size of 32. Compare the GSM8K development scores at step 3,125 for both
+sizes. Repeat the same stop limit when resuming. For more seeds, pass the same seed
+numbers to both commands, such as `--seeds 101 606` and `7b 101 606`.
+Checkpoints and GSM8K results are under `outputs/metamathqa-7b/`. Inference JSON files
+are under `reports/mchoi345/inference/7b/`.
+
 ## Inference cost
 
 On a single H100, pass a Trainer checkpoint from a run with `run.json` beside the
@@ -38,7 +56,7 @@ checkpoint directory. This uses the checkpoint's model revision and adapter sett
 ```bash
 .venv/bin/python -m experiments.inference_cost \
   outputs/metamathqa-es-er-mb8/confirmation/E-S-s606/checkpoint-9375 \
-  --output outputs/inference/E-S-s606.json
+  --output reports/team/inference/E-S-s606.json
 ```
 
 The benchmark uses identical synthetic inputs for the base model, the unmerged adapter,
@@ -49,3 +67,6 @@ The JSON contains individual timings, median and p95 latency, peak allocated GPU
 generation throughput, and a prefill logit comparison between unmerged and merged modes.
 Checkpoint loading and merging happen outside the timed sections. These measurements
 describe the repository's PyTorch/PEFT implementation.
+
+With the [Telegram configuration](../docs/RUN_STUDY.md) used for training, the inference
+benchmark sends one alert per checkpoint after the JSON is saved or the run fails.

@@ -1,0 +1,62 @@
+{
+  "inputs": {
+    "training": {
+      "dataset": "meta-math/MetaMathQA",
+      "revision": "aa4f34d3d2d3231299b5b03d9b3e5a20da45aa18",
+      "split": "train",
+      "sample_size": 100000,
+      "seed": 42,
+      "development_groups": 500
+    },
+    "evaluation": {
+      "dataset": "openai/gsm8k",
+      "revision": "740312add88f781978c0658806c59bc2815b9866",
+      "split": "train",
+      "sample_size": null,
+      "seed": 42,
+      "development_groups": 0
+    },
+    "tokenizer": {
+      "model": "Qwen/Qwen2.5-7B",
+      "model_revision": "d149729398750b98c0af14eb82c78cfe92750796"
+    },
+    "max_length": 1024,
+    "validation_examples": 500,
+    "preprocessing": "math-grouped-v3"
+  },
+  "model_revision": "d149729398750b98c0af14eb82c78cfe92750796",
+  "datasets": {
+    "training": {
+      "dataset": "meta-math/MetaMathQA",
+      "revision": "aa4f34d3d2d3231299b5b03d9b3e5a20da45aa18",
+      "split": "train",
+      "sample_size": 100000,
+      "seed": 42,
+      "development_groups": 500,
+      "source_count": 395000,
+      "overlap_excluded": 32149,
+      "length_excluded_before_sample_completion": 144,
+      "count": 100000,
+      "development_count": 13662,
+      "development_length_excluded": 22,
+      "retained_training_groups": 11517,
+      "retained_development_groups": 499,
+      "split_policy": "normalized-original-question-sha256-v1",
+      "development": {
+        "count": 13662
+      }
+    },
+    "evaluation": {
+      "dataset": "openai/gsm8k",
+      "revision": "740312add88f781978c0658806c59bc2815b9866",
+      "split": "train",
+      "sample_size": null,
+      "seed": 42,
+      "development_groups": 0,
+      "development_count": 500,
+      "reserved_pilot_count": 500,
+      "split_policy": "question-grouped-pilot500-development500-v1"
+    }
+  },
+  "examples_sha256": "61be3db6cc49405ed682b1c3cd5fb5a1fcb977883a0268fdf182c6cdaefd5ae4"
+}

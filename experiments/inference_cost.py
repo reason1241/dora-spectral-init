@@ -11,6 +11,7 @@ import torch
 from dora_spectral.adapters.model import attach
 from dora_spectral.common.io import read_json, write_json
 from dora_spectral.models import load_components, require_gpu
+from dora_spectral.notifications import stage_alerts
 from dora_spectral.training import load_checkpoint
 
 
@@ -135,17 +136,19 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if min(args.batch_size, args.prompt_tokens, args.new_tokens, args.warmups, args.repeats) < 1:
         parser.error("batch size, token counts, warmups, and repeats must be positive")
-    require_gpu()
-    result = benchmark(
-        args.checkpoint.resolve(),
-        batch_size=args.batch_size,
-        prompt_tokens=args.prompt_tokens,
-        new_tokens=args.new_tokens,
-        warmups=args.warmups,
-        repeats=args.repeats,
-        device="cuda",
-    )
-    write_json(args.output, result)
+    checkpoint = args.checkpoint.resolve()
+    with stage_alerts(f"inference {checkpoint.parent.name} {checkpoint.name} ({args.output})"):
+        require_gpu()
+        result = benchmark(
+            checkpoint,
+            batch_size=args.batch_size,
+            prompt_tokens=args.prompt_tokens,
+            new_tokens=args.new_tokens,
+            warmups=args.warmups,
+            repeats=args.repeats,
+            device="cuda",
+        )
+        write_json(args.output, result)
     for mode in ("base", "unmerged", "merged"):
         prefill = result[mode]["prefill"]["median_ms"]
         generation = result[mode]["generation"]["median_ms"]

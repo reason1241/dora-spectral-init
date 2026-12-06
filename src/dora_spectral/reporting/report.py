@@ -22,6 +22,12 @@ def pyplot():
 
 
 def selections(directory, plan):
+    fixed_rates = plan.get("fixed_learning_rates")
+    if fixed_rates is not None:
+        return {
+            condition: {"learning_rate": fixed_rates[condition], "gamma": plan["gamma"]}
+            for condition in plan["conditions"]
+        }
     if "learning_rates" not in plan:
         return {
             condition: {"learning_rate": plan["learning_rate"], "gamma": plan["gamma"]}
@@ -236,7 +242,9 @@ def analyze(directory, plan, resamples=10000):
                 "question intervals condition on fitted models."
             ),
             "selection_scope": (
-                "Results condition on the declared LR grid and screening/promotion procedure."
+                "Each condition uses its selected 1.5B learning rate."
+                if "fixed_learning_rates" in plan
+                else "Results condition on the declared LR grid and screening/promotion procedure."
             ),
         },
     )

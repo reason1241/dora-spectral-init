@@ -63,20 +63,22 @@ def load_condition_accuracies(csv_path):
 
 def plot_condition_accuracies(condition_accuracies):
     plt.style.use("default")
-    figure, axis = plt.subplots(figsize=(9, 4.5))
-    figure.subplots_adjust(left=0.24, right=0.89, top=0.87)
-    axis.axhspan(-0.5, 1.5, color="0.93", zorder=0)
-    row_label_transform = axis.get_yaxis_transform()
+    figure, (overview, detail) = plt.subplots(
+        ncols=2, sharey=True, width_ratios=(1, 1.7), figsize=(10.5, 4.8),
+    )
+    figure.subplots_adjust(left=0.2, right=0.92, bottom=0.15, top=0.83, wspace=0.14)
+    overview_label_transform = overview.get_yaxis_transform()
+    detail_label_transform = detail.get_yaxis_transform()
     row_positions = []
     condition_labels = []
 
     for group_index, (group_name, conditions) in enumerate(CONDITION_GROUPS.items()):
         first_row = group_index * GROUP_SPACING
-        axis.text(
-            -0.33,
+        overview.text(
+            -0.68,
             first_row + 0.5,
             group_name,
-            transform=row_label_transform,
+            transform=overview_label_transform,
             va="center",
             weight="bold" if group_name == "Baselines" else "normal",
         )
@@ -91,44 +93,54 @@ def plot_condition_accuracies(condition_accuracies):
 
             row_positions.append(row_position)
             condition_labels.append(BASELINE_LABELS.get(condition, condition))
-            axis.errorbar(
-                mean_accuracy,
-                row_position,
-                xerr=seed_sd,
-                fmt="D",
-                color=condition_color,
-                capsize=4,
-                markersize=6,
-                markeredgecolor="white",
-                zorder=2,
-            )
-            axis.scatter(seed_accuracies, seed_dot_positions, color=condition_color, s=20, zorder=3)
-            axis.text(
+            for axis in (overview, detail):
+                axis.errorbar(
+                    mean_accuracy,
+                    row_position,
+                    xerr=seed_sd,
+                    fmt="D",
+                    color=condition_color,
+                    capsize=4,
+                    markersize=6,
+                    markeredgecolor="white",
+                    zorder=2,
+                )
+                axis.scatter(
+                    seed_accuracies, seed_dot_positions, color=condition_color, s=20, zorder=3,
+                )
+            detail.text(
                 1.025,
                 row_position,
                 f"{mean_accuracy:.2f}",
-                transform=row_label_transform,
+                transform=detail_label_transform,
                 va="center",
             )
 
-    axis.legend(
+    figure.legend(
         handles=[
             Line2D([], [], marker="o", linestyle="none", color="black", label="Seed"),
             Line2D([], [], marker="D", color="black", label="Mean ± 1 SD"),
         ],
-        loc="lower left",
-        bbox_to_anchor=(0, 1),
+        loc="upper right",
+        bbox_to_anchor=(0.92, 0.99),
         ncols=2,
     )
-    axis.text(1.025, 1.025, "Mean", transform=axis.transAxes)
-    axis.set(
+    overview.set(
+        title="Full scale",
+        xlim=(0, 100),
+        xticks=[0, 25, 50, 75, 100],
         yticks=row_positions,
         yticklabels=condition_labels,
         ylim=(row_positions[-1] + 0.55, -0.55),
     )
-    axis.set_xlabel("GSM8K test accuracy (%)")
-    axis.set_axisbelow(True)
-    axis.grid(axis="x", alpha=0.5)
+    detail.set_title("Zoomed")
+    detail.tick_params(axis="y", left=False)
+    detail.text(1.025, 1.025, "Mean", transform=detail.transAxes)
+    figure.supxlabel("GSM8K test accuracy (%)", x=0.56)
+    for axis in (overview, detail):
+        axis.axhspan(-0.5, 1.5, color="0.93", zorder=0)
+        axis.set_axisbelow(True)
+        axis.grid(axis="x", alpha=0.5)
     return figure
 
 

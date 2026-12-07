@@ -43,21 +43,23 @@ def plot_paired_contrast(axis, seed_contrasts):
     )
 
 
-def main():
-    accuracies = load_condition_accuracies(SEED_RESULTS)
+def spectral_gains(accuracies, method_code):
     # The loader returns each condition's scores in the same seed order.
-    lora_gains = [
-        spectral - random
-        for spectral, random in zip(accuracies["A-S"], accuracies["A-R"], strict=True)
-    ]
-    dora_gains = [
-        spectral - random
-        for spectral, random in zip(accuracies["D-S"], accuracies["D-R"], strict=True)
-    ]
+    spectral_scores = accuracies[f"{method_code}-S"]
+    random_scores = accuracies[f"{method_code}-R"]
+    return [spectral - random for spectral, random in zip(spectral_scores, random_scores, strict=True)]
+
+
+def save_hypothesis_figure(accuracies, *, title, comparison, reference, output):
+    comparison_name, comparison_code = comparison
+    reference_name, reference_code = reference
+    comparison_gains = spectral_gains(accuracies, comparison_code)
+    reference_gains = spectral_gains(accuracies, reference_code)
     seed_contrasts = [
-        dora_gain - lora_gain
-        for dora_gain, lora_gain in zip(dora_gains, lora_gains, strict=True)
+        comparison_gain - reference_gain
+        for comparison_gain, reference_gain in zip(comparison_gains, reference_gains, strict=True)
     ]
+
     plt.style.use("default")
     figure, contrast_axis = plt.subplots(figsize=(9.5, 3.5))
     figure.subplots_adjust(left=0.16, right=0.93, top=0.80, bottom=0.24)
@@ -69,20 +71,33 @@ def main():
         xticklabels=["−2\nMargin", "0\nNo change", "+2\nMargin"],
         xlabel="Change in spectral gain (pp)",
     )
-    contrast_axis.set_title("H1 · Detached DoRA vs. LoRA", loc="left", pad=23)
+    contrast_axis.set_title(title, loc="left", pad=23)
     contrast_axis.text(
         0, 1.04,
-        f"Spectral gains  DoRA {mean(dora_gains):+.2f} pp  ·  LoRA {mean(lora_gains):+.2f} pp",
+        f"Spectral gains  {comparison_name} {mean(comparison_gains):+.2f} pp"
+        f"  ·  {reference_name} {mean(reference_gains):+.2f} pp",
         transform=contrast_axis.transAxes,
     )
     contrast_axis.text(
-        1, 1.04, "Per seed  (D-S − D-R) − (A-S − A-R)",
+        1, 1.04,
+        f"Per seed  ({comparison_code}-S − {comparison_code}-R)"
+        f" − ({reference_code}-S − {reference_code}-R)",
         transform=contrast_axis.transAxes, ha="right",
     )
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(OUTPUT, dpi=240, bbox_inches="tight", pad_inches=0.15)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, dpi=240, bbox_inches="tight", pad_inches=0.15)
     plt.close(figure)
-    print(OUTPUT)
+    print(output)
+
+
+def main():
+    save_hypothesis_figure(
+        load_condition_accuracies(SEED_RESULTS),
+        title="H1 · Detached DoRA vs. LoRA",
+        comparison=("DoRA", "D"),
+        reference=("LoRA", "A"),
+        output=OUTPUT,
+    )
 
 
 if __name__ == "__main__":

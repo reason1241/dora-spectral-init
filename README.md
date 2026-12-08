@@ -135,7 +135,7 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then from
 ```bash
 uv sync --locked --extra cpu --extra models --extra analysis   # CPU (macOS/Linux), ~2-5 min
 # or, on a Linux NVIDIA machine:  bash scripts/setup_pace.sh cuda
-.venv/bin/python -m pytest -q                                  # ~1 min: 208 passed, 1 skipped
+.venv/bin/python -m pytest -q                                  # ~1 min: 210 passed, 1 skipped
 bash examples/run_all_cpu.sh                                   # ~30 s: hello-world demos
 ```
 
@@ -156,7 +156,7 @@ The key results took about **270 H100 GPU-hours**. The raw per-run outputs are c
 
 | Script | Reproduces | Report artifact | Hardware | Time |
 |---|---|---|---|---|
-| `bash reproduce/claim1_metamathqa.sh` | **Claim 1** from the raw evidence. It re-scores all 49 × 1,319 test generations, then regenerates every table, statistic and figure, and checks that the tables and statistics are **byte-identical** to the committed analysis, then redraws the report figures Figures `00`, `01`, `02`, `03`, `05`; accuracy and contrast tables (`condition-results.csv`, `seed-results.csv`, `contrasts.csv`, `statistics.json`); LR search and development curves | CPU | < 1 min |
+| `bash reproduce/claim1_metamathqa.sh` | **Claim 1** from the raw evidence. It re-scores all 49 × 1,319 test generations, then regenerates every table, statistic and figure, and checks that the tables and statistics are **identical** to the committed analysis, then redraws the report figures | Figures `00`, `01`, `02`, `03`, `05`; accuracy and contrast tables (`condition-results.csv`, `seed-results.csv`, `contrasts.csv`, `statistics.json`); LR search and development curves | CPU | < 1 min |
 | `bash reproduce/claim1_rerun_pair_gpu.sh` | **Claim 1 from scratch** for one paired seed (default D-S and D-R, seed 101). It re-downloads and prepares the pinned data, checks that the frozen settings match the paper's, trains 9,375 steps at the paper's locked LRs, tests on GSM8K, and compares with the committed runs | Per-seed rows of `seed-results.csv` | 1× H100 | ~9 h (~4 h per run) |
 | `bash reproduce/claim2_inference.sh` | **Claim 2**: latency of base / unmerged / merged for all 8 conditions, plus the figure | Figure `04` | 1× H100 | ~20 min (est.) |
 | `bash reproduce/claim2_inference.sh --plot-only` | Claim 2 figure and ratio table from the committed benchmark JSON | Figure `04` | CPU | seconds |
@@ -185,7 +185,7 @@ The report figures are drawn by the scripts in [`scripts/`](scripts/) from the c
 | `05-convergence` | [`scripts/plot_convergence.py`](scripts/plot_convergence.py) | `results/metamathqa/analysis/measurements.csv` |
 | Tables in `analysis/` and the diagnostic figures | `.venv/bin/python -m dora_spectral.reporting results/metamathqa` | the raw runs in `results/metamathqa/` |
 
-Run a script with `.venv/bin/python scripts/plot_<name>.py`. Each takes seconds on CPU and needs only the analysis packages. By default the scripts overwrite the committed figures in `results/figures/`; set `FIGURES_DIR=DIR` to write elsewhere, as the reproduce scripts do. `plot_inference_cost.py` also reads `INFERENCE_DIR` and accepts any subset of conditions. The analysis pipeline writes to `ROOT/analysis/`; run on `results/metamathqa`, it rewrites the committed files with identical bytes.
+Run a script with `.venv/bin/python scripts/plot_<name>.py`. Each takes seconds on CPU and needs only the analysis packages. By default the scripts overwrite the committed figures in `results/figures/`; set `FIGURES_DIR=DIR` to write elsewhere, as the reproduce scripts do. `plot_inference_cost.py` also reads `INFERENCE_DIR` and accepts any subset of conditions. The analysis pipeline writes to `ROOT/analysis/`; run on `results/metamathqa`, it rewrites the committed files with identical values.
 
 **What to expect from the GPU tiers.** GPU training and generation are not bit-deterministic. A re-executed run should land within roughly the per-condition seed SD of the committed run (0.4–0.7 pp), not on exactly the same number. Latency depends on the GPU, driver and clock state. The claim is about the *ratios*: additive ≈1.4–1.5× unmerged, DoRA ≈2× unmerged, ≈1× merged.
 

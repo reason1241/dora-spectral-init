@@ -3,7 +3,10 @@
 Default mode (CPU, seconds), used by claim1_metamathqa.sh:
   1. re-scores every committed GSM8K test generation (predictions.json) with the
      repository's answer parser and checks it against the saved per-run accuracy;
-  2. compares each regenerated analysis table/statistics file with results/metamathqa/analysis;
+  2. compares each regenerated analysis table/statistics file with results/metamathqa/analysis:
+     byte-identical on the machine that produced it; elsewhere, numbers may differ in their
+     last floating-point digits (summation order differs across CPUs and math libraries), so
+     numeric values are compared with a relative tolerance of 1e-9 and anything else must match;
   3. prints the headline accuracy table and the J / I contrasts.
 
 --rerun ROOT (after claim1_rerun_pair_gpu.sh): compares freshly trained-and-tested runs
@@ -13,6 +16,7 @@ in ROOT/test with the committed runs of the same name.
 import argparse
 import csv
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -51,23 +55,75 @@ def rescore(root):
     return runs, mismatches
 
 
+TOLERANCE = 1e-9  # relative; far below any reported digit
+
+
+def number(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def compare_values(new, old, where, worst):
+    """Return a description of the first real difference, or None; track the largest rounding."""
+    if isinstance(new, dict) and isinstance(old, dict):
+        if new.keys() != old.keys():
+            return f"{where}: different keys"
+        for key in new:
+            problem = compare_values(new[key], old[key], f"{where}.{key}", worst)
+            if problem:
+                return problem
+        return None
+    if isinstance(new, list) and isinstance(old, list):
+        if len(new) != len(old):
+            return f"{where}: different lengths"
+        for index, (a, b) in enumerate(zip(new, old, strict=True)):
+            problem = compare_values(a, b, f"{where}[{index}]", worst)
+            if problem:
+                return problem
+        return None
+    if new == old:
+        return None
+    a, b = number(new), number(old)
+    if a is None or b is None or isinstance(new, bool) or isinstance(old, bool):
+        return f"{where}: {new!r} vs {old!r}"
+    if not math.isclose(a, b, rel_tol=TOLERANCE, abs_tol=1e-12):
+        return f"{where}: {a!r} vs {b!r}"
+    worst[0] = max(worst[0], abs(a - b) / max(abs(a), abs(b)))
+    return None
+
+
+def load_table(path):
+    if path.suffix == ".json":
+        return json.loads(path.read_text())
+    with open(path, newline="") as file:
+        return list(csv.reader(file))
+
+
 def compare_tables(regenerated, reference):
-    differences = []
+    """Return (real differences, files equal only up to floating-point rounding)."""
+    differences, rounding = [], []
     for name in TABLES:
         new, old = regenerated / name, reference / name
         if not new.exists():
             differences.append(f"missing regenerated {name}")
         elif new.read_bytes() != old.read_bytes():
-            differences.append(f"{name} differs")
+            worst = [0.0]
+            problem = compare_values(load_table(new), load_table(old), name, worst)
+            if problem:
+                differences.append(problem)
+            else:
+                rounding.append(f"{name} (largest relative difference {worst[0]:.1e})")
     figures = sorted(p.name for p in (regenerated / "figures").glob("*.png"))
     expected = sorted(p.name for p in (reference / "figures").glob("*.png"))
     if figures != expected:
         differences.append(f"figure set differs: {figures} vs {expected}")
-    return differences
+    return differences, rounding
 
 
 def headline(analysis):
-    print("\nGSM8K test accuracy, mean of 6 paired seeds (report: final-accuracy.png)")
+    print("\nGSM8K test accuracy, mean of 6 paired seeds (report figure 00-condition-accuracy)")
     print(f"{'condition':>9} {'accuracy %':>10} {'seed SD':>8} {'answer NLL':>10} {'locked LR':>9}")
     with open(analysis / "condition-results.csv") as file:
         for row in csv.DictReader(file):
@@ -76,7 +132,7 @@ def headline(analysis):
                 f"{float(row['accuracy_seed_sd']):8.2f} {float(row['answer_nll_mean']):10.4f} "
                 f"{float(row['learning_rate']):9.0e}"
             )
-    print("\nSpectral-minus-random contrasts, percentage points (report: contrasts.png)")
+    print("\nSpectral-minus-random contrasts, pp (J: report figure 01, I: figure 02)")
     print(f"{'contrast':>26} {'mean':>7} {'95% CI (paired-seed t)':>24}")
     with open(analysis / "contrasts.csv") as file:
         for row in csv.DictReader(file):
@@ -126,14 +182,17 @@ def main():
         parser.error("pass the regenerated analysis directory, or --rerun ROOT")
     runs, mismatches = rescore(RESULTS)
     print(f"Re-scored test generations for {runs} runs: {len(mismatches)} mismatches")
-    differences = compare_tables(args.regenerated, RESULTS / "analysis")
+    differences, rounding = compare_tables(args.regenerated, RESULTS / "analysis")
     print(f"Compared {len(TABLES)} analysis files: {len(differences)} differences")
+    for note in rounding:
+        print(f"  identical up to floating-point rounding: {note}")
     for problem in mismatches + differences:
         print(f"  MISMATCH {problem}")
     headline(args.regenerated)
     if mismatches or differences:
         sys.exit(1)
-    print("\nOK: regenerated tables and statistics are identical to the committed results.")
+    exact = "" if rounding else " (byte for byte)"
+    print(f"\nOK: regenerated tables and statistics are identical to the committed results{exact}.")
 
 
 if __name__ == "__main__":

@@ -115,9 +115,9 @@ checkpoints/
 *.safetensors
 
 # Share preparation metadata, without tracking prepared examples.
-!reports/**/data/
-!reports/**/data/prepared.json
-!reports/**/data/test-prepared.json
+!results/**/data/
+!results/**/data/prepared.json
+!results/**/data/test-prepared.json
 
-# Local lock when analyzing a shared report tree.
-reports/**/experiment.lock
+# Local lock when analyzing a shared results tree.
+results/**/experiment.lock

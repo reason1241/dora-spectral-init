@@ -1,1 +1,0 @@
-{"step": 1, "examples": 32, "supervised_tokens": 8022, "cumulative_examples": 32, "cumulative_supervised_tokens": 8022, "training_seconds": 0.973059917014325, "answer_nll": 1.7822530269622803, "lr": 0.0001, "gradient_norm": 8.52951717376709, "clipped": true, "active_tokens": 11907, "padded_tokens": 12876, "elapsed_seconds": 1.0167681199964136}

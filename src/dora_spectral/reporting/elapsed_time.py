@@ -146,7 +146,7 @@ def plot_elapsed_time(curves, output):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", nargs="?", type=Path, default=Path("reports"),
+    parser.add_argument("directory", nargs="?", type=Path, default=Path("results/metamathqa"),
                         help="MetaMathQA experiment directory or a tree of team exports")
     parser.add_argument("--seed", type=int, help="plot a single matched seed instead")
     parser.add_argument("--output", type=Path, help="destination PNG")

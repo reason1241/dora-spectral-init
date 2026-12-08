@@ -7,7 +7,7 @@ case "$backend" in
   cpu|cuda) ;;
   *) echo 'Usage: bash scripts/setup_pace.sh [cpu|cuda]' >&2; exit 2 ;;
 esac
-command -v uv >/dev/null || { echo 'Install/load uv first. See docs/SETUP.md.' >&2; exit 1; }
+command -v uv >/dev/null || { echo 'Install/load uv first. See docs/RUNNING.md.' >&2; exit 1; }
 if [[ "$backend" == cuda && "$(uname -s)" != Linux ]]; then
   echo 'The cuda extra is for Linux ICE compute nodes.' >&2
   exit 2
@@ -18,4 +18,4 @@ fi
 uv sync --locked --extra "$backend" --extra models --extra analysis
 echo 'Environment ready. Run CPU checks in an appropriate CPU allocation:'
 echo '.venv/bin/python -m pytest'
-echo 'See docs/RUN_STUDY.md for Python experiment commands and resume instructions.'
+echo 'Next: bash examples/run_all_cpu.sh; see README.md and docs/RUNNING.md.'

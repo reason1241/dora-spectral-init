@@ -1,8 +1,10 @@
-# Tuned MetaMathQA study
+# Scientific protocol: the tuned MetaMathQA study
 
-This is the current scientific protocol. Settings live at the top of
-[metamathqa.py](metamathqa.py); resolved settings and exact measurement IDs are frozen
-in `settings.json` when preparing a new output directory.
+This is the protocol behind every result in the report. Settings are Python constants at
+the top of [experiments/metamathqa.py](../experiments/metamathqa.py). The resolved
+settings and exact measurement IDs are frozen in `settings.json` when a new output
+directory is prepared. The paper's copy is
+[results/metamathqa/settings.json](../results/metamathqa/settings.json).
 
 ## Design
 
@@ -48,7 +50,7 @@ Use `CUDA_VISIBLE_DEVICES` to select one native-BF16 CUDA GPU per process.
 Teammates can run different conditions in separate output roots, using the same committed
 source and frozen settings. Official testing requires the requested run's completed
 checkpoint and its condition's locked LR. It does not require other conditions' weights.
-Analysis requires all planned paired results. See [sharing](../docs/OUTPUTS.md).
+Analysis requires all planned paired results. See [combining runs](RUNNING.md#combine-teammates-runs).
 
 ## Measurements
 
@@ -88,20 +90,20 @@ result; use the prespecified practical margin of 2 percentage points and interva
 Offline analysis produces tidy outcomes, contrasts, measurements, LR search records and
 focused endpoint/development figures. It requires no model weights, prepared cache or GPU.
 Confirmation runs also keep adapter weights at each epoch boundary (`snapshot_steps`) for
-later weight-movement analysis; they change no training, selection or report. See
-[outputs](../docs/OUTPUTS.md#keep-weights-until-weight-analysis-has-run).
+later weight-movement analysis; they change no training, selection or report.
 
 ```bash
 .venv/bin/python -m dora_spectral.reporting outputs/metamathqa-v4
-.venv/bin/python -m dora_spectral.reporting.export \
-  outputs/metamathqa-v4 reports/team/metamathqa-v4
+# The paper's analysis, from the committed evidence:
+.venv/bin/python -m dora_spectral.reporting outputs/reproduce/metamathqa  # see reproduce/claim1_metamathqa.sh
 ```
 
 ## Before the full allocation
 
-Run the opt-in [actual-model GPU smoke/pilot](../docs/TEST_PLAN.md). It checks a longest
+Run the opt-in [actual-model GPU smoke test](RUNNING.md#gpu-smoke-test) (`examples/06_gpu_smoke.sh`). It checks a longest
 batch, finite updates, frozen backbone, compact save/load/resume and records throughput,
 peak memory and checkpoint bytes. Generation latency must also be measured on the intended
 GPU before scheduling the full study. The 21.6M training-example exposures alone require
 60 examples/second to fit 100 GPU-hours; evaluation/initialization/I/O are additional.
-No full-study runtime is guaranteed by the CPU tests.
+No full-study runtime is guaranteed by the CPU tests. The completed study actually used
+about 270 H100 GPU-hours: 77 for tuning, 161 for confirmation and 29 for testing.

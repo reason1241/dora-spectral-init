@@ -1,0 +1,38 @@
+# docker compose run --rm cpu bash examples/run_all_cpu.sh
+# docker compose run --rm cpu bash reproduce/claim1_metamathqa.sh
+# docker compose run --rm gpu bash reproduce/claim2_inference.sh
+# Outputs land in ./outputs on the host; the Hugging Face cache persists in a named volume.
+x-common: &common
+  working_dir: /workspace
+  volumes:
+    - ./outputs:/workspace/outputs
+    - hf-cache:/cache/huggingface
+  shm_size: 8gb
+
+services:
+  cpu:
+    <<: *common
+    image: dora-spectral:cpu
+    build:
+      context: .
+      args:
+        BACKEND: cpu
+        BASE_IMAGE: ubuntu:22.04
+
+  gpu:
+    <<: *common
+    image: dora-spectral:cuda
+    build:
+      context: .
+      args:
+        BACKEND: cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  hf-cache:

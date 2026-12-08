@@ -1,4 +1,10 @@
-"""Measure PyTorch inference latency before and after merging a trained adapter."""
+"""Measure PyTorch inference latency: base model, unmerged adapter and merged adapter.
+
+Pass a trained Trainer checkpoint, or --untrained CONDITION to benchmark a freshly attached
+rank-16 adapter with the paper's settings. Latency depends on the adapter's shapes and
+forward rule, not its trained values, so --untrained reproduces the timing claim without
+a 9,375-step checkpoint. The prefill logit check is only meaningful for trained adapters.
+"""
 
 import argparse
 import time
@@ -66,12 +72,35 @@ def measure_model(model, inputs, pad_token_id, *, new_tokens, warmups, repeats, 
     return {"prefill": prefill_metrics, "generation": generation_metrics}, prefill().float().cpu()
 
 
-def benchmark(checkpoint, *, batch_size, prompt_tokens, new_tokens, warmups, repeats, device):
-    metadata = read_json(checkpoint.parent / "run.json")
+def untrained_metadata(condition, seed):
+    """Paper settings for one condition, as a trained run's run.json would record them."""
+    from dora_spectral.runs import RunSpec
+    from experiments.metamathqa import GAMMA, RANK, SETTINGS
+
+    spec = RunSpec(RANK, seed, condition, learning_rate=0.0, gamma=GAMMA)
+    return {"condition": condition, "seed": seed, "config": SETTINGS.config(spec)}
+
+
+def benchmark(
+    checkpoint,
+    *,
+    batch_size,
+    prompt_tokens,
+    new_tokens,
+    warmups,
+    repeats,
+    device,
+    untrained=None,
+    seed=606,
+):
+    if untrained:
+        metadata, step = untrained_metadata(untrained, seed), 0
+    else:
+        metadata = read_json(checkpoint.parent / "run.json")
+        if metadata["backend"] != "peft-controlled-v2":
+            raise ValueError("expected a peft-controlled-v2 checkpoint")
+        step = int(checkpoint.name.removeprefix("checkpoint-"))
     config = metadata["config"]
-    if metadata["backend"] != "peft-controlled-v2":
-        raise ValueError("expected a peft-controlled-v2 checkpoint")
-    step = int(checkpoint.name.removeprefix("checkpoint-"))
     model, tokenizer = load_components(dict(config, gradient_checkpointing=False), device)
     input_ids = torch.randint(
         tokenizer.vocab_size,
@@ -82,16 +111,21 @@ def benchmark(checkpoint, *, batch_size, prompt_tokens, new_tokens, warmups, rep
     timing = dict(new_tokens=new_tokens, warmups=warmups, repeats=repeats, device=device)
     base, _ = measure_model(model, inputs, tokenizer.pad_token_id, **timing)
 
-    cache = checkpoint.parents[2] / "data/svd" / config["model_revision"] / str(config["rank"])
+    cache = (
+        checkpoint.parents[2] / "data/svd" / config["model_revision"] / str(config["rank"])
+        if checkpoint
+        else None
+    )
     model, _ = attach(
         model,
         metadata["condition"],
         config["rank"],
         config["gamma"],
         metadata["seed"],
-        cache if cache.is_dir() else None,
+        cache if cache and cache.is_dir() else None,
     )
-    load_checkpoint(checkpoint, model, expected_metadata=metadata, expected_steps=step)
+    if checkpoint:
+        load_checkpoint(checkpoint, model, expected_metadata=metadata, expected_steps=step)
     unmerged, unmerged_logits = measure_model(model, inputs, tokenizer.pad_token_id, **timing)
     with torch.no_grad():
         model = model.merge_and_unload(safe_merge=True)
@@ -100,7 +134,7 @@ def benchmark(checkpoint, *, batch_size, prompt_tokens, new_tokens, warmups, rep
         raise ValueError("nonfinite prefill logits in the adapter comparison")
 
     return {
-        "checkpoint": str(checkpoint),
+        "checkpoint": str(checkpoint) if checkpoint else "untrained",
         "step": step,
         "condition": metadata["condition"],
         "seed": metadata["seed"],
@@ -126,7 +160,15 @@ def benchmark(checkpoint, *, batch_size, prompt_tokens, new_tokens, warmups, rep
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("checkpoint", type=Path, help="path to a Trainer checkpoint-STEP")
+    parser.add_argument(
+        "checkpoint", type=Path, nargs="?", help="path to a Trainer checkpoint-STEP"
+    )
+    parser.add_argument(
+        "--untrained",
+        choices=("A-S", "A-R", "D-S", "D-R", "E-S", "E-R", "L0", "D0"),
+        help="benchmark a freshly attached adapter for this condition instead of a checkpoint",
+    )
+    parser.add_argument("--seed", type=int, default=606, help="adapter seed with --untrained")
     parser.add_argument("--output", type=Path, required=True, help="path for the JSON result")
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--prompt-tokens", type=int, default=256)
@@ -136,11 +178,19 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if min(args.batch_size, args.prompt_tokens, args.new_tokens, args.warmups, args.repeats) < 1:
         parser.error("batch size, token counts, warmups, and repeats must be positive")
-    checkpoint = args.checkpoint.resolve()
-    with stage_alerts(f"inference {checkpoint.parent.name} {checkpoint.name} ({args.output})"):
+    if (args.checkpoint is None) == (args.untrained is None):
+        parser.error("pass exactly one of CHECKPOINT or --untrained CONDITION")
+    checkpoint = args.checkpoint.resolve() if args.checkpoint else None
+    if checkpoint:
+        label = f"{checkpoint.parent.name} {checkpoint.name}"
+    else:
+        label = f"untrained {args.untrained}"
+    with stage_alerts(f"inference {label} ({args.output})"):
         require_gpu()
         result = benchmark(
             checkpoint,
+            untrained=args.untrained,
+            seed=args.seed,
             batch_size=args.batch_size,
             prompt_tokens=args.prompt_tokens,
             new_tokens=args.new_tokens,

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The complete MetaMathQA study behind results/metamathqa (NOT expected for artifact review).
+# Cost measured from the committed records on 1x H100 80GB: ~77 GPU-h LR tuning (40 screening
+# runs + 16 continuations), ~161 GPU-h confirmation (48 runs), ~29 GPU-h GSM8K testing:
+# ~270 GPU-hours in total. The team split conditions across four machines; each command below
+# can run in its own allocation and output root, then roots are merged with
+# `python -m dora_spectral.reporting.export ROOT COLLECTION` (see docs/RUNNING.md).
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+root="${ROOT:-outputs/metamathqa}"
+.venv/bin/python -m experiments.metamathqa prepare --directory "$root"
+for condition in A-S A-R D-S D-R E-S E-R L0 D0; do
+  # tune -> confirm (6 seeds) -> test; repeat the same command to resume after a stop.
+  .venv/bin/python -m experiments.metamathqa run --conditions "$condition" \
+    --directory "$root" --wall-hours "${WALL_HOURS:-16}"
+done
+.venv/bin/python -m dora_spectral.reporting "$root"

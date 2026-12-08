@@ -10,31 +10,31 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-
-from dora_spectral.common.io import read_json
-from dora_spectral.reporting.elapsed_time import read_elapsed_curve
 from plot_condition_accuracy import (
     BASELINE_LABELS,
     CONDITION_COLORS,
     CONDITION_GROUPS,
+    FIGURES,
     GROUP_SPACING,
-    REPORTS,
+    RESULTS,
     SEED_RESULTS,
     load_condition_accuracies,
 )
 
+from dora_spectral.common.io import read_json
+from dora_spectral.reporting.elapsed_time import read_elapsed_curve
 
-OUTPUT = REPORTS / "metamathqa-evaluation" / "03-training-cost.png"
+OUTPUT = FIGURES / "03-training-cost.png"
 # The four uninterrupted H100 runs used for each condition in the timing analysis.
 TIMING_RUNS = {
-    "L0": ("mchoi345/metamathqa-baselines-mb8-h100", (101, 202, 404, 606)),
-    "D0": ("mchoi345/metamathqa-baselines-mb8-h100", (101, 202, 303, 606)),
-    "A-S": ("ssamudrala34/metamathqa-suraj-as-ar", (202, 303, 505, 606)),
-    "A-R": ("ssamudrala34/metamathqa-suraj-as-ar", (202, 303, 505, 606)),
-    "D-S": ("bshook9/metamathqa-v4", (202, 303, 404, 606)),
-    "D-R": ("bshook9/metamathqa-v4", (101, 202, 404, 606)),
-    "E-S": ("mchoi345/metamathqa-es-er-mb8", (101, 303, 505, 606)),
-    "E-R": ("mchoi345/metamathqa-es-er-mb8", (101, 202, 404, 606)),
+    "L0": (101, 202, 404, 606),
+    "D0": (101, 202, 303, 606),
+    "A-S": (202, 303, 505, 606),
+    "A-R": (202, 303, 505, 606),
+    "D-S": (202, 303, 404, 606),
+    "D-R": (101, 202, 404, 606),
+    "E-S": (101, 303, 505, 606),
+    "E-R": (101, 202, 404, 606),
 }
 BASELINE_SHADE = "0.93"
 
@@ -43,9 +43,9 @@ def load_training_costs():
     minutes = {condition: [] for condition in TIMING_RUNS}
     memory_gib = {condition: [] for condition in TIMING_RUNS}
 
-    for condition, (export_directory, seeds) in TIMING_RUNS.items():
-        training_export = REPORTS.parent / export_directory
-        horizon = read_json(training_export / "settings.json")["horizon"]
+    training_export = RESULTS / "metamathqa"
+    horizon = read_json(training_export / "settings.json")["horizon"]
+    for condition, seeds in TIMING_RUNS.items():
         for seed in seeds:
             run = training_export / "confirmation" / f"{condition}-s{seed}"
             _, elapsed_hours, device = read_elapsed_curve(run / "trainer_state.json", horizon)
@@ -59,7 +59,15 @@ def load_training_costs():
 
 
 def plot_comparison(
-    axis, condition_positions, samples_by_condition, summarize, *, title, limits, decimals, vertical,
+    axis,
+    condition_positions,
+    samples_by_condition,
+    summarize,
+    *,
+    title,
+    limits,
+    decimals,
+    vertical,
 ):
     for condition, position in condition_positions.items():
         samples = samples_by_condition[condition]
@@ -103,7 +111,9 @@ def plot_comparison(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vertical", action="store_true", help="Stack three plots with conditions on x.")
+    parser.add_argument(
+        "--vertical", action="store_true", help="Stack three plots with conditions on x."
+    )
     args = parser.parse_args()
 
     accuracies = load_condition_accuracies(SEED_RESULTS)
@@ -113,7 +123,7 @@ def main():
         for group_index, conditions in enumerate(CONDITION_GROUPS.values())
         for condition_index, condition in enumerate(conditions)
     }
-    condition_labels = [BASELINE_LABELS.get(condition, condition) for condition in condition_positions]
+    condition_labels = [BASELINE_LABELS.get(c, c) for c in condition_positions]
     condition_limits = (-0.5, max(condition_positions.values()) + 0.5)
 
     plt.style.use("default")

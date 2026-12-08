@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Claim 1 (CPU, < 1 minute): regenerate every MetaMathQA table, statistic and figure in the
-# report from the committed raw evidence (per-run GSM8K generations, measurements, LR search).
+# Claim 1 (CPU, < 1 minute): regenerate every MetaMathQA table and statistic from the committed
+# raw evidence (per-run GSM8K generations, measurements, LR search), check them against the
+# committed analysis, then redraw the report's figures.
 #
-# Report artifacts produced (in outputs/reproduce/metamathqa/analysis/):
-#   condition-results.csv, figures/final-accuracy.png   per-condition GSM8K test accuracy
-#   contrasts.csv, figures/contrasts.png                delta_A/D/E, J (primary), I, ...
-#   statistics.json                                     intervals, bootstrap, LR choices
-#   lr-search.csv, figures/lr-search.png                per-condition LR screening
-#   measurements.csv, convergence.csv,
-#   figures/development-{step,cumulative_input_tokens}.png  development curves
-# plus outputs/reproduce/metamathqa/elapsed-time.png (training time by step).
+# Step 1, outputs/reproduce/metamathqa/analysis/ (checked against results/metamathqa/analysis):
+#   condition-results.csv, seed-results.csv   per-condition and per-seed GSM8K test accuracy
+#   contrasts.csv, statistics.json            delta_A/D/E, J (H1, primary), I (H2), intervals
+#   lr-search.csv, measurements.csv, convergence.csv, figures/   LR search, development curves
+# Step 2, report figures in outputs/reproduce/metamathqa/figures/ (originals: results/figures/):
+#   00-condition-accuracy.png   01-h1-calculation.png   02-h2-calculation.png
+#   03-training-cost.png        05-convergence.png      (04 is claim 2)
 #
 # The committed results are never modified: they are copied to a scratch root first.
 set -euo pipefail
@@ -22,8 +22,13 @@ mkdir -p "$work"
 
 echo "== Regenerating analysis from raw evidence in $work"
 .venv/bin/python -m dora_spectral.reporting "$work"
-.venv/bin/python -m dora_spectral.reporting.elapsed_time "$work" --output "$work/elapsed-time.png" >/dev/null
 
 echo "== Verifying against results/metamathqa/analysis"
 .venv/bin/python reproduce/verify_metamathqa.py "$work/analysis"
-echo "Regenerated figures: $work/analysis/figures/ and $work/elapsed-time.png"
+
+# The figure scripts read results/metamathqa, whose tables were just shown to be identical.
+echo "== Drawing the report figures"
+for plot in condition_accuracy h1_calculation h2_calculation training_cost convergence; do
+  FIGURES_DIR="$work/figures" .venv/bin/python "scripts/plot_$plot.py" >/dev/null
+done
+echo "Report figures: $work/figures/ (compare with results/figures/)"

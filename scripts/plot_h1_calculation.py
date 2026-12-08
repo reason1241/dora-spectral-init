@@ -8,17 +8,15 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
-
 from plot_condition_accuracy import (
-    REPORTS,
+    FIGURES,
     SEED_DOT_OFFSETS,
     SEED_RESULTS,
     load_condition_accuracies,
 )
 from plot_primary_result import PRACTICAL_MARGIN_PP, T_CRITICAL_95_DF_5
 
-
-OUTPUT = REPORTS / "metamathqa-evaluation" / "01-h1-calculation.png"
+OUTPUT = FIGURES / "01-h1-calculation.png"
 
 
 def plot_paired_contrast(axis, seed_contrasts):
@@ -47,7 +45,8 @@ def spectral_gains(accuracies, method_code):
     # The loader returns each condition's scores in the same seed order.
     spectral_scores = accuracies[f"{method_code}-S"]
     random_scores = accuracies[f"{method_code}-R"]
-    return [spectral - random for spectral, random in zip(spectral_scores, random_scores, strict=True)]
+    pairs = zip(spectral_scores, random_scores, strict=True)
+    return [spectral - random for spectral, random in pairs]
 
 
 def save_hypothesis_figure(accuracies, *, title, comparison, reference, output):

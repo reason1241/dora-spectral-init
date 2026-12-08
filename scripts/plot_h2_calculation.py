@@ -1,10 +1,9 @@
 """Show how attaching the DoRA norm changes the spectral gain."""
 
-from plot_condition_accuracy import REPORTS, SEED_RESULTS, load_condition_accuracies
+from plot_condition_accuracy import FIGURES, SEED_RESULTS, load_condition_accuracies
 from plot_h1_calculation import save_hypothesis_figure
 
-
-OUTPUT = REPORTS / "metamathqa-evaluation" / "02-h2-calculation.png"
+OUTPUT = FIGURES / "02-h2-calculation.png"
 
 
 def main():

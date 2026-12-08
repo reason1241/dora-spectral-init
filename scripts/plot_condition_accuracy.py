@@ -1,6 +1,7 @@
 """Plot GSM8K test accuracy for the six seeds in each MetaMathQA condition."""
 
 import csv
+import os
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean, stdev
@@ -12,10 +13,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-
-REPORTS = Path(__file__).resolve().parents[1] / "reports" / "team"
-SEED_RESULTS = REPORTS / "metamathqa-v4" / "analysis" / "seed-results.csv"
-OUTPUT = REPORTS / "metamathqa-evaluation" / "00-condition-accuracy.png"
+RESULTS = Path(__file__).resolve().parents[1] / "results"
+SEED_RESULTS = RESULTS / "metamathqa" / "analysis" / "seed-results.csv"
+# Report figures. FIGURES_DIR redirects them; reproduce/ uses it to write under outputs/.
+FIGURES = Path(os.environ.get("FIGURES_DIR", RESULTS / "figures"))
+OUTPUT = FIGURES / "00-condition-accuracy.png"
 
 CONDITION_GROUPS = {
     "Baselines": ("L0", "D0"),

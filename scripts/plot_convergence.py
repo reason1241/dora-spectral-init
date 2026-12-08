@@ -7,12 +7,16 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 from matplotlib.ticker import StrMethodFormatter
+from plot_condition_accuracy import (
+    CONDITION_COLORS,
+    CONDITION_GROUPS,
+    CONFIRMATION_SEEDS,
+    FIGURES,
+    RESULTS,
+)
 
-from plot_condition_accuracy import CONDITION_COLORS, CONDITION_GROUPS, CONFIRMATION_SEEDS, REPORTS
-
-
-MEASUREMENTS = REPORTS / "metamathqa-v4" / "analysis" / "measurements.csv"
-OUTPUT = REPORTS / "metamathqa-evaluation" / "05-convergence.png"
+MEASUREMENTS = RESULTS / "metamathqa" / "analysis" / "measurements.csv"
+OUTPUT = FIGURES / "05-convergence.png"
 CONDITIONS = tuple(condition for group in CONDITION_GROUPS.values() for condition in group)
 
 

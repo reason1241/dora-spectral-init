@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Claim 2: inference cost of base / unmerged / merged adapters (report: inference-latency.png).
+# Claim 2: inference cost of base / unmerged / merged adapters (report: 04-inference-cost.png).
 #
-#   bash reproduce/claim2_inference.sh --plot-only   # CPU, seconds: figure + table from the
-#                                                     # committed results/inference/*.json
+#   bash reproduce/claim2_inference.sh --plot-only   # CPU, seconds: figure + ratio table from
+#                                                     # the committed results/inference/*.json
 #   bash reproduce/claim2_inference.sh               # 1x H100, ~2-3 min per condition
 #   bash reproduce/claim2_inference.sh A-S D-S       # a subset of conditions
 #
@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 out="${OUT:-outputs/reproduce/inference}"
 if [[ "${1:-}" == "--plot-only" ]]; then
-  .venv/bin/python -m experiments.plot_inference results/inference --output "$out/inference-latency.png"
+  FIGURES_DIR="$out" .venv/bin/python scripts/plot_inference_cost.py
   exit 0
 fi
 conditions=("$@")
@@ -24,7 +24,7 @@ for condition in "${conditions[@]}"; do
   CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" .venv/bin/python -m experiments.inference_cost \
     --untrained "$condition" --seed 606 --output "$out/${condition}-s606.json"
 done
-.venv/bin/python -m experiments.plot_inference "$out"
+INFERENCE_DIR="$out" FIGURES_DIR="$out" .venv/bin/python scripts/plot_inference_cost.py
 echo
 echo "Paper values for comparison:"
-.venv/bin/python -m experiments.plot_inference results/inference --output "$out/paper-inference-latency.png"
+FIGURES_DIR="$out/paper" .venv/bin/python scripts/plot_inference_cost.py

@@ -73,10 +73,10 @@ def test_unconfigured_alerts_send_nothing_but_still_raise(config):
     def sender(settings, text):
         sent.append(text)
 
-    with stage_alerts("rank-sensitivity run (ranks)", path=config, sender=sender):
+    with stage_alerts("metamathqa run (conditions)", path=config, sender=sender):
         pass
     with pytest.raises(ValueError):
-        with stage_alerts("rank-sensitivity run (ranks)", path=config, sender=sender):
+        with stage_alerts("metamathqa run (conditions)", path=config, sender=sender):
             raise ValueError("boom")
     assert sent == []
 

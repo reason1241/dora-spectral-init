@@ -139,7 +139,7 @@ This section installs the environment and runs small demos that show what the co
 macOS or Linux (on Windows, use WSL2). Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then:
 
 ```bash
-git clone <repo-url> && cd dora-spectral-init
+git clone https://github.gatech.edu/cs8803smr-f26/research04.git && cd research04
 uv sync --locked --extra cpu --extra models --extra analysis   # ~2-5 min
 bash examples/run_all_cpu.sh                                   # hello-world demos, ~30 s
 .venv/bin/python -m pytest -q                                  # optional, ~1 min: 210 passed, 1 skipped
@@ -153,7 +153,7 @@ To use Docker instead of uv, skip `uv sync` and prefix commands with `docker com
 2. In its terminal:
 
 ```bash
-cd ~/scratch && git clone <repo-url> && cd dora-spectral-init
+cd ~/scratch && git clone https://github.gatech.edu/cs8803smr-f26/research04.git && cd research04
 export HF_HOME=~/scratch/hf-cache UV_CACHE_DIR=~/scratch/uv-cache   # keep downloads off the home quota
 bash scripts/setup_pace.sh cuda                                     # ~5 min; needs uv (see the link above)
 bash examples/06_gpu_smoke.sh                                       # the real model trains briefly on the GPU, ~10 min

@@ -147,7 +147,7 @@ To use Docker instead of uv, skip `uv sync` and prefix commands with `docker com
 
 ### On PACE ICE (GPU)
 
-1. On the GT VPN, open [PACE-ICE OnDemand](https://ondemand-ice.pace.gatech.edu/pun/sys/dashboard) and launch **VS Code** with an **H100** (or an A100 80 GB), 1 GPU, 8 CPUs, 128 GB memory and 2 hours.
+1. On the GT VPN, open [PACE-ICE OnDemand](https://ondemand-ice.pace.gatech.edu/pun/sys/dashboard) and launch **VS Code** with an **H100** (or an A100 80 GB), 1 GPU, 8 CPUs, 128 GB memory and 2 hours. That is enough for setup and the smoke test; the training scripts in [Reproducing the paper](#reproducing-the-paper) need longer sessions.
 2. In its terminal:
 
 ```bash
@@ -191,7 +191,7 @@ The study took about 270 H100 GPU-hours, and no model weights are committed. Rep
 | `bash reproduce/claim1_rerun_pair_gpu.sh` | Claim 1: retrains and tests one seed pair, ~9 h (optional) | `outputs/reproduce/metamathqa-rerun/`; prints a comparison with the paper's runs |
 | `bash reproduce/full_study.sh` | The whole study from scratch: tuning, 48 runs, tests, inference cost, ~270 GPU-h | `outputs/metamathqa/`: `analysis/` (tables) and `figures/` (report figures 00–05) |
 
-The two training scripts stop safely once they have run for `WALL_HOURS` hours in total, saving their progress. The default is 16 for `full_study.sh` and 24 for `claim1_rerun_pair_gpu.sh`. Set it a little below your PACE session length, and run the same command again in the next session to resume, for example `WALL_HOURS=7.5 bash reproduce/full_study.sh` for an 8-hour session.
+**Session length.** Request the same PACE session as in [Setup](#setup-and-examples), but as long as you can get: `claim2_inference.sh` fits in 1 hour, and the two training scripts take ~9 h and ~270 h. The training scripts stop safely `WALL_HOURS` hours after they start, saving their progress; analysis and figures run after that, so leave about 30 minutes. **Always set `WALL_HOURS` a little below your session length.** The defaults, 16 for `full_study.sh` and 24 for `claim1_rerun_pair_gpu.sh`, assume a session at least that long; otherwise PACE kills the job first and the training since the last save is lost. To resume, run the same command again in the next session. For example, in an 8-hour session: `WALL_HOURS=7.5 bash reproduce/full_study.sh`.
 
 Each script in detail:
 

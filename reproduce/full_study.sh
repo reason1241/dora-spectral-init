@@ -10,10 +10,14 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 root="${ROOT:-outputs/metamathqa}"
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"   # one GPU, as in the paper
+hours="${WALL_HOURS:-16}"   # total budget, counted from now; training stops safely when it runs out
+start=$(date +%s)
 .venv/bin/python -m experiments.metamathqa prepare --directory "$root"
-# All eight conditions: tune -> confirm (6 seeds) -> test. WALL_HOURS (default 16) is the total
-# budget for this call; it stops safely when it runs out. Repeat the same command to resume.
-.venv/bin/python -m experiments.metamathqa run --directory "$root" --wall-hours "${WALL_HOURS:-16}"
+left=$(awk -v h="$hours" -v s="$start" -v n="$(date +%s)" \
+  'BEGIN { r = h - (n - s) / 3600; if (r <= 0.01) exit 1; printf "%.3f", r }') ||
+  { echo "WALL_HOURS used up; run the same command again to resume." >&2; exit 1; }
+# All eight conditions: tune -> confirm (6 seeds) -> test. Repeat the same command to resume.
+.venv/bin/python -m experiments.metamathqa run --directory "$root" --wall-hours "$left"
 .venv/bin/python -m dora_spectral.reporting "$root"
 
 # Inference cost of each condition's seed-606 adapter (report figure 04), as for the paper.

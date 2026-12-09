@@ -122,8 +122,8 @@ Spectral initialization gives a small benefit, under 1 pp, over spectrum-matched
 | | Tested | Needed for |
 |---|---|---|
 | CPU path | macOS 27 (Apple Silicon) and Linux (PACE ICE); Python 3.11; ~3 GB disk for the environment | Tests, examples 1–5, **claim 1 regeneration**, claim 2 figure |
-| GPU path | RHEL 9 (Linux 5.14) on Georgia Tech PACE ICE, **1× NVIDIA H100 80 GB HBM3**, CUDA 12.6, Python 3.11.17 | Example 6, claim 1 re-execution, claim 2 benchmark |
-| Key packages | torch 2.6.0 (+cu126), transformers 4.57.6, peft 0.18.1, datasets 3.6.0. All are pinned in `uv.lock` | |
+| GPU path | RHEL 9 (Linux 5.14) on Georgia Tech PACE ICE, **1× NVIDIA H100 80 GB HBM3**, CUDA 12.6, Python 3.11 | Example 6, claim 1 re-execution, claim 2 benchmark |
+| Key packages | torch 2.6.0 (+cu126), transformers 4.57.6, peft 0.18.1, datasets 3.6.0. All are pinned in `uv.lock`. Some committed runs used torch 2.7.1; see [Provenance](#provenance-and-limitations) | |
 | Network | Hugging Face Hub for the GPU path. The model is ~3 GB; the datasets are a few GB of cache | Pinned model and dataset revisions |
 
 The study has only been run on 80 GB H100s. Training at microbatch 8 and length 1,024 peaked at 39 GiB allocated, but PyTorch's allocator reserved 71–78 GiB, so plan for an 80 GB native-BF16 GPU (H100 or A100-80GB). Timings in this README are for an H100.
@@ -143,7 +143,7 @@ bash examples/run_all_cpu.sh                                   # hello-world dem
 .venv/bin/python -m pytest -q                                  # optional, ~1 min: 210 passed, 1 skipped
 ```
 
-To use Docker instead of uv, skip `uv sync` and prefix commands with `docker compose run --rm cpu`.
+To use Docker instead of uv, skip `uv sync` and prefix commands with `docker compose run --build --rm cpu` (`--build` picks up any changes since the image was last built).
 
 ### On PACE ICE (GPU)
 
@@ -164,9 +164,9 @@ Each example checks one idea from [Background](#background) and ends with an `OK
 | Example | What it shows |
 |---|---|
 | `01_matched_initialization.py` | Spectral (S) and random (R) factors have the same singular values, and both start exactly at the pretrained weights (`W_res + B0A0 = W0`). They differ only in direction. |
-| `02_exact_vs_detached_dora.py` | Exact (E) and detached (D) DoRA give identical outputs but different gradients, on the worked example and then in the repository's adapter. |
+| `02_exact_vs_detached_dora.py` | Exact (E) and detached (D) DoRA give identical outputs but different gradients, first on a small hand-computed example and then in the repository's adapter. |
 | `03_tiny_finetune.py` | All eight conditions train end to end on a tiny Qwen2. Each starts exactly at the base model's predictions, and its loss falls. |
-| `04_initialization_checks.ipynb` | An interactive version of 1–2 against the dense reference math used by the tests. |
+| `04_initialization_checks.ipynb` | An interactive version of 1–2 against the dense reference math used by the tests. Needs `--group notebooks` added to `uv sync`. |
 | `05_study_plan.sh` | The paper's frozen study plan (model and data revisions, conditions, seeds, LR grid), printed without loading anything. |
 | `06_gpu_smoke.sh` | The real Qwen2.5-1.5B on a GPU: a few training updates with save and resume, reload, then one generation. |
 
@@ -180,7 +180,7 @@ The study took about 270 H100 GPU-hours, and no model weights are committed. Rep
 
 | Command | What it does | Output |
 |---|---|---|
-| `bash reproduce/claim1_metamathqa.sh` | Claim 1. Ends with `OK: ... identical` | `outputs/reproduce/metamathqa/`: `analysis/` (tables) and `figures/` (report figures 00–03, 05) |
+| `bash reproduce/claim1_metamathqa.sh` | Claim 1. Prints `OK: ... identical`, then draws the figures | `outputs/reproduce/metamathqa/`: `analysis/` (tables) and `figures/` (report figures 00–03, 05) |
 | `bash reproduce/claim2_inference.sh --plot-only` | Claim 2 figure, from the saved timings | `outputs/reproduce/inference/04-inference-cost.png` |
 
 **2. Re-run on a GPU (PACE).** These commands run the models:
@@ -190,6 +190,8 @@ The study took about 270 H100 GPU-hours, and no model weights are committed. Rep
 | `bash reproduce/claim2_inference.sh` | Claim 2: re-measures inference cost, ~20 min | `outputs/reproduce/inference/`: one JSON per condition, plus figure 04 |
 | `bash reproduce/claim1_rerun_pair_gpu.sh` | Claim 1: retrains and tests one seed pair, ~9 h (optional) | `outputs/reproduce/metamathqa-rerun/`; prints a comparison with the paper's runs |
 | `bash reproduce/full_study.sh` | The whole study from scratch: tuning, 48 runs, tests, inference cost, ~270 GPU-h | `outputs/metamathqa/`: `analysis/` (tables) and `figures/` (report figures 00–05) |
+
+The two training scripts stop safely once they have run for `WALL_HOURS` hours in total, saving their progress. The default is 16 for `full_study.sh` and 24 for `claim1_rerun_pair_gpu.sh`. Set it a little below your PACE session length, and run the same command again in the next session to resume, for example `WALL_HOURS=7.5 bash reproduce/full_study.sh` for an 8-hour session.
 
 Each script in detail:
 
@@ -207,8 +209,12 @@ The scripts never modify the committed `results/`. Every script can be re-run sa
 Re-scored test generations for 49 runs: 0 mismatches
 Compared 7 analysis files: 0 differences
 ...
-OK: regenerated tables and statistics are identical to the committed results.
+OK: regenerated tables and statistics are identical to the committed results (byte for byte).
+== Drawing the report figures
+Report figures: outputs/reproduce/metamathqa/figures/ (compare with results/figures/)
 ```
+
+On some machines the last digit of a few floating-point values differs; the check then lists those files as identical up to rounding and the `OK` line omits "(byte for byte)".
 
 ### Which code draws each figure
 
@@ -226,7 +232,7 @@ The report figures are drawn by the scripts in [`scripts/`](scripts/) from the c
 
 Run a script with `.venv/bin/python scripts/plot_<name>.py`. Each takes seconds on CPU and needs only the analysis packages. By default the scripts overwrite the committed figures in `results/figures/`; set `FIGURES_DIR=DIR` to write elsewhere, as the reproduce scripts do. `plot_inference_cost.py` also reads `INFERENCE_DIR` and accepts any subset of conditions. The analysis pipeline writes to `ROOT/analysis/`; run on `results/metamathqa`, it rewrites the committed files with identical values.
 
-**What to expect from the GPU tiers.** GPU training and generation are not bit-deterministic. A re-executed run should land within roughly the per-condition seed SD of the committed run (0.4–0.7 pp), not on exactly the same number. Latency depends on the GPU, driver and clock state. The claim is about the *ratios*: additive ≈1.4–1.5× unmerged, DoRA ≈2× unmerged, ≈1× merged.
+**What to expect from the GPU tiers.** GPU training and generation are not bit-deterministic. A re-executed run should land within roughly the per-condition seed SD of the committed run (0.4–0.7 pp), not on exactly the same number. Latency depends on the GPU, driver and clock state. The claim is about the *ratios*: additive ≈1.35–1.5× unmerged, DoRA ≈2× unmerged, ≈1× merged.
 
 ### Running a specific condition or seed
 
@@ -309,4 +315,5 @@ The library's module map and execution flow are in [src/dora_spectral/README.md]
 ## Provenance and limitations
 
 - **Source.** Every run in `results/metamathqa` was produced at commit `2e773c33` with no uncommitted changes, on H100 80 GB GPUs; each run's `invocations.jsonl` records this. Since then the adapter code has been refactored only to support merging for the inference benchmark. Training and evaluation are unchanged.
+- **Environment.** A-S, A-R, D-S, D-R and BASE ran with torch 2.6.0+cu126, the version pinned in `uv.lock`. E-S, E-R, L0 and D0 ran in a teammate's environment with torch 2.7.1+cu128, and so did six of the eight inference benchmarks (all but D-S and D-R). Each run's `invocations.jsonl` and each inference JSON records its versions. The secondary contrast I compares E runs with D runs, so it spans both versions.
 - **Weights.** Trained adapter checkpoints are not included. Claim 1 needs only the committed predictions. `claim1_rerun_pair_gpu.sh` retrains the pair it checks, and `claim2_inference.sh` benchmarks freshly attached adapters (see [Reproducing the paper](#reproducing-the-paper)). Both download the base model from the Hugging Face Hub.

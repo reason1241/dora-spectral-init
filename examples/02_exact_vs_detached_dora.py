@@ -3,8 +3,8 @@
 DoRA normalizes each output row:  w = m * z / ||z||.
   * exact DoRA (E) differentiates through ||z||;
   * detached DoRA (D, the PEFT default) treats ||z|| as a constant in backprop.
-Both give identical outputs but different gradients. Part 1 reproduces the worked
-example from the README; part 2 shows the same effect in the repository's PEFT adapter.
+Both give identical outputs but different gradients. Part 1 works through a small
+hand-computed example; part 2 shows the same effect in the repository's PEFT adapter.
 
 Run:  .venv/bin/python examples/02_exact_vs_detached_dora.py
 """

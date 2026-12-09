@@ -15,6 +15,11 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 work="${1:-outputs/reproduce/metamathqa}"
+# The folder is cleared first, so only accept one under the scratch outputs/ tree.
+case "$work" in
+  outputs/*[!/]*) [[ "$work" != *..* ]] ;;
+  *) false ;;
+esac || { echo "refusing to clear $work: choose a folder under outputs/" >&2; exit 2; }
 rm -rf "$work"
 mkdir -p "$work"
 # Copy the evidence, but not the committed analysis, so everything below is regenerated.

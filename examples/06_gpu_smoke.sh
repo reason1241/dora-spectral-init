@@ -7,6 +7,11 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 out="${1:-outputs/examples/gpu-smoke}"
+# The folder is cleared first, so only accept one under the scratch outputs/ tree.
+case "$out" in
+  outputs/*[!/]*) [[ "$out" != *..* ]] ;;
+  *) false ;;
+esac || { echo "refusing to clear $out: choose a folder under outputs/" >&2; exit 2; }
 rm -rf "$out"
 RUN_GPU_SMOKE=1 GPU_PILOT_DIR="$out" CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" \
   .venv/bin/python -m pytest -q -s tests/test_gpu_smoke.py

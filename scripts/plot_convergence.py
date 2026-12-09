@@ -12,10 +12,10 @@ from plot_condition_accuracy import (
     CONDITION_GROUPS,
     CONFIRMATION_SEEDS,
     FIGURES,
-    RESULTS,
+    STUDY,
 )
 
-MEASUREMENTS = RESULTS / "metamathqa" / "analysis" / "measurements.csv"
+MEASUREMENTS = STUDY / "analysis" / "measurements.csv"
 OUTPUT = FIGURES / "05-convergence.png"
 CONDITIONS = tuple(condition for group in CONDITION_GROUPS.values() for condition in group)
 

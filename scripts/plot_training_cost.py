@@ -16,41 +16,34 @@ from plot_condition_accuracy import (
     CONDITION_GROUPS,
     FIGURES,
     GROUP_SPACING,
-    RESULTS,
     SEED_RESULTS,
+    STUDY,
     load_condition_accuracies,
 )
 
 from dora_spectral.common.io import read_json
-from dora_spectral.reporting.elapsed_time import read_elapsed_curve
+from dora_spectral.reporting.elapsed_time import load_elapsed_curves, read_elapsed_curve
 
 OUTPUT = FIGURES / "03-training-cost.png"
-# The four uninterrupted H100 runs used for each condition in the timing analysis.
-TIMING_RUNS = {
-    "L0": (101, 202, 404, 606),
-    "D0": (101, 202, 303, 606),
-    "A-S": (202, 303, 505, 606),
-    "A-R": (202, 303, 505, 606),
-    "D-S": (202, 303, 404, 606),
-    "D-R": (101, 202, 404, 606),
-    "E-S": (101, 303, 505, 606),
-    "E-R": (101, 202, 404, 606),
-}
 BASELINE_SHADE = "0.93"
 
 
 def load_training_costs():
-    minutes = {condition: [] for condition in TIMING_RUNS}
-    memory_gib = {condition: [] for condition in TIMING_RUNS}
+    # Four uninterrupted runs per condition, chosen as in reporting.elapsed_time. For the paper's
+    # study these are L0 101 202 404 606, D0 101 202 303 606, A-S/A-R 202 303 505 606,
+    # D-S 202 303 404 606, D-R 101 202 404 606, E-S 101 303 505 606, E-R 101 202 404 606.
+    _, timing_runs = load_elapsed_curves(STUDY)
+    minutes = {condition: [] for condition in timing_runs}
+    memory_gib = {condition: [] for condition in timing_runs}
 
-    training_export = RESULTS / "metamathqa"
+    training_export = STUDY
     horizon = read_json(training_export / "settings.json")["horizon"]
-    for condition, seeds in TIMING_RUNS.items():
+    for condition, seeds in timing_runs.items():
         for seed in seeds:
             run = training_export / "confirmation" / f"{condition}-s{seed}"
             _, elapsed_hours, device = read_elapsed_curve(run / "trainer_state.json", horizon)
             if device != "NVIDIA H100 80GB HBM3":
-                raise ValueError(f"Expected an H100 timing run, found {device!r} in {run}")
+                print(f"note: {run.name} was timed on {device}; the paper used H100s")
             minutes[condition].append(60 * elapsed_hours[-1])
             summary = read_json(run / "training-summary.json")
             memory_gib[condition].append(summary["peak_allocated_bytes"] / 1024**3)

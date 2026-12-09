@@ -14,7 +14,9 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
-SEED_RESULTS = RESULTS / "metamathqa" / "analysis" / "seed-results.csv"
+# The study to plot. STUDY_DIR points the figures at another study root (reproduce/full_study.sh).
+STUDY = Path(os.environ.get("STUDY_DIR", RESULTS / "metamathqa"))
+SEED_RESULTS = STUDY / "analysis" / "seed-results.csv"
 # Report figures. FIGURES_DIR redirects them; reproduce/ uses it to write under outputs/.
 FIGURES = Path(os.environ.get("FIGURES_DIR", RESULTS / "figures"))
 OUTPUT = FIGURES / "00-condition-accuracy.png"

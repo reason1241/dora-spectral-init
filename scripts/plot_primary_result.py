@@ -1,6 +1,7 @@
 """Plot the two hypothesis contrasts with the standard baseline gap for context."""
 
 import csv
+import os
 from dataclasses import dataclass
 from math import sqrt
 from pathlib import Path
@@ -13,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
-ANALYSIS = RESULTS / "metamathqa" / "analysis"
+ANALYSIS = Path(os.environ.get("STUDY_DIR", RESULTS / "metamathqa")) / "analysis"
 # Superseded by 01-h1-calculation.png and 02-h2-calculation.png; kept for its constants.
 OUTPUT = RESULTS / "figures" / "01-primary-result.png"
 PRACTICAL_MARGIN_PP = 2  # Prespecified in docs/PROTOCOL.md.

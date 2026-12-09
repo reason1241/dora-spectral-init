@@ -2,6 +2,8 @@
 
 Adrian Adam Kalisz, Bryan Le Shook, Myeongsun Choi, Suraj Chandra Samudrala. CS 6222, Georgia Tech, Fall 2026.
 
+**Report:** [Overleaf](https://www.overleaf.com/project/6b15fcf029f1a4a312533a9d/share#42dfb37f0bd695b0f6afc3f33490a93a3070521369e90502)
+
 This repository contains the code, raw evidence and reproduction scripts. In this project, we fine-tune Qwen2.5-1.5B with rank-16 query/value adapters on 100K MetaMathQA examples and evaluate on GSM8K. Every condition gets its own learning-rate search and six paired confirmation seeds. We test whether **spectral (SVD) initialization** still helps once its initial singular values are matched by a random control, and whether **DoRA** changes that benefit relative to ordinary additive adaptation.
 
 - [Background](#background)

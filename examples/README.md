@@ -1,6 +1,6 @@
 # Examples
 
-These are small, ready-to-run demos of what the repository does. Examples 1–5 need no GPU, no downloads and no prepared data. Run every command from the repository root, after installing as described in the [README](../README.md#getting-started).
+These are small, ready-to-run demos of what the repository does. Examples 1–5 need no GPU, no downloads and no prepared data. Run every command from the repository root, after installing as described in the [README](../README.md#setup-and-examples).
 
 ```bash
 bash examples/run_all_cpu.sh      # runs examples 1, 2, 3 and 5 (~30 s on a laptop CPU)

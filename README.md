@@ -7,7 +7,7 @@ This repository contains the code, raw evidence and reproduction scripts. In thi
 - [Background](#background)
 - [Key results](#key-results)
 - [Requirements](#requirements)
-- [Getting started (~10 minutes)](#getting-started)
+- [Setup and examples](#setup-and-examples)
 - [Reproducing the paper](#reproducing-the-paper)
 - [Repository layout](#repository-layout)
 - [Provenance and limitations](#provenance-and-limitations)
@@ -128,31 +128,70 @@ Spectral initialization gives a small benefit, under 1 pp, over spectrum-matched
 
 The study has only been run on 80 GB H100s. Training at microbatch 8 and length 1,024 peaked at 39 GiB allocated, but PyTorch's allocator reserved 71–78 GiB, so plan for an 80 GB native-BF16 GPU (H100 or A100-80GB). Timings in this README are for an H100.
 
-## Getting started
+## Setup and examples
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then from the repository root:
+This section installs the environment and runs small demos that show what the code does. It doesn't reproduce any results, see [next section](#reproducing-the-paper).
 
-```bash
-uv sync --locked --extra cpu --extra models --extra analysis   # CPU (macOS/Linux), ~2-5 min
-# or, on a Linux NVIDIA machine:  bash scripts/setup_pace.sh cuda
-.venv/bin/python -m pytest -q                                  # ~1 min: 210 passed, 1 skipped
-bash examples/run_all_cpu.sh                                   # ~30 s: hello-world demos
-```
+### On a laptop (CPU)
 
-**Docker (alternative):**
+macOS or Linux (on Windows, use WSL2). Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then:
 
 ```bash
-docker compose run --rm cpu bash examples/run_all_cpu.sh       # CPU image
-docker compose run --rm gpu bash examples/06_gpu_smoke.sh      # needs the NVIDIA Container Toolkit
+git clone <repo-url> && cd dora-spectral-init
+uv sync --locked --extra cpu --extra models --extra analysis   # ~2-5 min
+bash examples/run_all_cpu.sh                                   # hello-world demos, ~30 s
+.venv/bin/python -m pytest -q                                  # optional, ~1 min: 210 passed, 1 skipped
 ```
 
-The tests check the adapter equations against independent dense references, attached/detached gradients, matched spectra, stock PEFT parity, data splits and masking, checkpoint resume, measurement retries and the offline statistics. The one skipped test is the opt-in GPU smoke test, which is example 6.
+To use Docker instead of uv, skip `uv sync` and prefix commands with `docker compose run --rm cpu`.
 
-See [examples/README.md](examples/README.md) for what each demo shows. To run a particular condition or seed yourself, see [Running a specific condition or seed](#running-a-specific-condition-or-seed).
+### On PACE ICE (GPU)
+
+1. On the GT VPN, open [PACE-ICE OnDemand](https://ondemand-ice.pace.gatech.edu/pun/sys/dashboard) and launch **VS Code** with an **H100** (or an A100 80 GB), 1 GPU, 8 CPUs, 128 GB memory and 2 hours.
+2. In its terminal:
+
+```bash
+cd ~/scratch && git clone <repo-url> && cd dora-spectral-init
+export HF_HOME=~/scratch/hf-cache UV_CACHE_DIR=~/scratch/uv-cache   # keep downloads off the home quota
+bash scripts/setup_pace.sh cuda                                     # ~5 min; needs uv (see the link above)
+bash examples/06_gpu_smoke.sh                                       # the real model trains briefly on the GPU, ~10 min
+```
+
+### What the examples show
+
+Each example checks one idea from [Background](#background) and ends with an `OK` line, or exits with an error if the check fails. Examples 1–5 use small random or toy models, so they need no downloads.
+
+| Example | What it shows |
+|---|---|
+| `01_matched_initialization.py` | Spectral (S) and random (R) factors have the same singular values, and both start exactly at the pretrained weights (`W_res + B0A0 = W0`). They differ only in direction. |
+| `02_exact_vs_detached_dora.py` | Exact (E) and detached (D) DoRA give identical outputs but different gradients, on the worked example and then in the repository's adapter. |
+| `03_tiny_finetune.py` | All eight conditions train end to end on a tiny Qwen2. Each starts exactly at the base model's predictions, and its loss falls. |
+| `04_initialization_checks.ipynb` | An interactive version of 1–2 against the dense reference math used by the tests. |
+| `05_study_plan.sh` | The paper's frozen study plan (model and data revisions, conditions, seeds, LR grid), printed without loading anything. |
+| `06_gpu_smoke.sh` | The real Qwen2.5-1.5B on a GPU: a few training updates with save and resume, reload, then one generation. |
+
+The toy losses in example 3 only show that the pipeline works; they say nothing about which method is better. The tests check the adapter math against independent references, data handling, checkpoint resume and the statistics. [examples/README.md](examples/README.md) has the commands and expected output.
 
 ## Reproducing the paper
 
-The key results took about **270 H100 GPU-hours**. The raw per-run outputs are committed in `results/` which contain GSM8K test generation, development measurement, LR-search record and Trainer history, but no model weights. Reproduction therefore has three tiers:
+The study took about 270 H100 GPU-hours, and no model weights are committed. Reproduction therefore has two levels:
+
+**1. Recompute from saved outputs (CPU, any machine, < 1 min).** `results/` holds everything the trained models produced: all 49 runs' GSM8K test answers, their training and development records, and the inference timings. These commands run no models. They re-score the saved answers, regenerate every table, statistic and figure, and check them against the committed ones:
+
+| Command | What it does | Output |
+|---|---|---|
+| `bash reproduce/claim1_metamathqa.sh` | Claim 1. Ends with `OK: ... identical` | `outputs/reproduce/metamathqa/`: `analysis/` (tables) and `figures/` (report figures 00–03, 05) |
+| `bash reproduce/claim2_inference.sh --plot-only` | Claim 2 figure, from the saved timings | `outputs/reproduce/inference/04-inference-cost.png` |
+
+**2. Re-run on a GPU (PACE).** These commands run the models:
+
+| Command | What it does | Output |
+|---|---|---|
+| `bash reproduce/claim2_inference.sh` | Claim 2: re-measures inference cost, ~20 min | `outputs/reproduce/inference/`: one JSON per condition, plus figure 04 |
+| `bash reproduce/claim1_rerun_pair_gpu.sh` | Claim 1: retrains and tests one seed pair, ~9 h (optional) | `outputs/reproduce/metamathqa-rerun/`; prints a comparison with the paper's runs |
+| `bash reproduce/full_study.sh` | The whole study from scratch: tuning, 48 runs, tests, inference cost, ~270 GPU-h | `outputs/metamathqa/`: `analysis/` (tables) and `figures/` (report figures 00–05) |
+
+Each script in detail:
 
 | Script | Reproduces | Report artifact | Hardware | Time |
 |---|---|---|---|---|
@@ -160,9 +199,9 @@ The key results took about **270 H100 GPU-hours**. The raw per-run outputs are c
 | `bash reproduce/claim1_rerun_pair_gpu.sh` | **Claim 1 from scratch** for one paired seed (default D-S and D-R, seed 101). It re-downloads and prepares the pinned data, checks that the frozen settings match the paper's, trains 9,375 steps at the paper's locked LRs, tests on GSM8K, and compares with the committed runs | Per-seed rows of `seed-results.csv` | 1× H100 | ~9 h (~4 h per run) |
 | `bash reproduce/claim2_inference.sh` | **Claim 2**: latency of base / unmerged / merged for all 8 conditions, plus the figure | Figure `04` | 1× H100 | ~20 min (est.) |
 | `bash reproduce/claim2_inference.sh --plot-only` | Claim 2 figure and ratio table from the committed benchmark JSON | Figure `04` | CPU | seconds |
-| `bash reproduce/full_study.sh` | The entire study: LR tuning, 48 confirmation runs, testing, analysis | All of the above | 1× H100 | ~270 GPU-h |
+| `bash reproduce/full_study.sh` | The entire study: LR tuning, 48 confirmation runs, testing, inference cost, analysis and report figures 00–05 | All of the above | 1× H100 | ~270 GPU-h |
 
-Outputs go to `outputs/reproduce/<claim>/`. The committed `results/` are never modified. Every script can be re-run safely: claim 1 starts fresh, and the GPU scripts resume interrupted work. Expected output for claim 1 ends with:
+The scripts never modify the committed `results/`. Every script can be re-run safely: claim 1 starts fresh, and the GPU scripts resume interrupted work. Expected output for claim 1 ends with:
 
 ```text
 Re-scored test generations for 49 runs: 0 mismatches

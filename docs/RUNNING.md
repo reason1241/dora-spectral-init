@@ -15,7 +15,7 @@ uv sync --locked --extra analysis                               # analysis only:
 uv sync --locked --extra cpu --extra models --extra analysis --group notebooks   # + Jupyter for example 4
 ```
 
-Docker is an alternative; see the [README](../README.md#getting-started) and `compose.yaml`.
+Docker is an alternative; see the [README](../README.md#setup-and-examples) and `compose.yaml`.
 
 ### Georgia Tech PACE ICE (how the paper was run)
 

@@ -54,6 +54,9 @@ name = "pytorch-cu126"
 url = "https://download.pytorch.org/whl/cu126"
 explicit = true
 
+[tool.pytest.ini_options]
+pythonpath = ["."]   # tests import experiments/
+
 [tool.ruff]
 line-length = 100
 extend-exclude = [".cache"]

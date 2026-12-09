@@ -22,33 +22,58 @@ from plot_condition_accuracy import (
 )
 
 from dora_spectral.common.io import read_json
-from dora_spectral.reporting.elapsed_time import load_elapsed_curves, read_elapsed_curve
+from dora_spectral.reporting.elapsed_time import (
+    REFERENCE_SEED,
+    RUNS_PER_CONDITION,
+    IncompleteTimingError,
+    read_elapsed_curve,
+)
 
 OUTPUT = FIGURES / "03-training-cost.png"
 BASELINE_SHADE = "0.93"
 
 
 def load_training_costs():
-    # Four uninterrupted runs per condition, chosen as in reporting.elapsed_time. For the paper's
-    # study these are L0 101 202 404 606, D0 101 202 303 606, A-S/A-R 202 303 505 606,
-    # D-S 202 303 404 606, D-R 101 202 404 606, E-S 101 303 505 606, E-R 101 202 404 606.
-    _, timing_runs = load_elapsed_curves(STUDY)
-    minutes = {condition: [] for condition in timing_runs}
-    memory_gib = {condition: [] for condition in timing_runs}
+    """Time and memory of up to four uninterrupted confirmation runs per condition.
 
-    training_export = STUDY
-    horizon = read_json(training_export / "settings.json")["horizon"]
-    for condition, seeds in timing_runs.items():
-        for seed in seeds:
-            run = training_export / "confirmation" / f"{condition}-s{seed}"
-            _, elapsed_hours, device = read_elapsed_curve(run / "trainer_state.json", horizon)
+    A run stopped and resumed has no continuous timer, so it is skipped. Seeds are taken as in
+    reporting.elapsed_time: 606 first, then by ID. For the paper's study this gives L0 101 202
+    404 606, D0 101 202 303 606, A-S/A-R 202 303 505 606, D-S 202 303 404 606, D-R 101 202 404
+    606, E-S 101 303 505 606 and E-R 101 202 404 606.
+    """
+    horizon = read_json(STUDY / "settings.json")["horizon"]
+    minutes, memory_gib, devices = {}, {}, set()
+    for condition in CONDITION_COLORS:
+        runs = sorted(
+            (STUDY / "confirmation").glob(f"{condition}-s*"),
+            key=lambda run: (run.name != f"{condition}-s{REFERENCE_SEED}", run.name),
+        )
+        timed = []
+        for run in runs:
+            if len(timed) == RUNS_PER_CONDITION:
+                break
+            try:
+                _, elapsed_hours, device = read_elapsed_curve(run / "trainer_state.json", horizon)
+            except (IncompleteTimingError, FileNotFoundError):
+                continue
+            devices.add(device)
             if device != "NVIDIA H100 80GB HBM3":
                 print(f"note: {run.name} was timed on {device}; the paper used H100s")
-            minutes[condition].append(60 * elapsed_hours[-1])
-            summary = read_json(run / "training-summary.json")
-            memory_gib[condition].append(summary["peak_allocated_bytes"] / 1024**3)
+            peak = read_json(run / "training-summary.json")["peak_allocated_bytes"]
+            timed.append((run.name, 60 * elapsed_hours[-1], peak / 1024**3))
+        timed.sort()  # plot in seed order
+        minutes[condition] = [time for _, time, _ in timed]
+        memory_gib[condition] = [memory for _, _, memory in timed]
+        if not minutes[condition]:
+            raise ValueError(f"{condition} has no uninterrupted confirmation run to time")
+        if len(minutes[condition]) < RUNS_PER_CONDITION:
+            count = len(minutes[condition])
+            print(f"note: {condition} has only {count} uninterrupted runs to time")
 
-    return minutes, memory_gib
+    as_in_paper = devices == {"NVIDIA H100 80GB HBM3"} and all(
+        len(values) == RUNS_PER_CONDITION for values in minutes.values()
+    )
+    return minutes, memory_gib, as_in_paper
 
 
 def plot_comparison(
@@ -110,7 +135,7 @@ def main():
     args = parser.parse_args()
 
     accuracies = load_condition_accuracies(SEED_RESULTS)
-    minutes, memory_gib = load_training_costs()
+    minutes, memory_gib, as_in_paper = load_training_costs()
     condition_positions = {
         condition: group_index * GROUP_SPACING + condition_index
         for group_index, conditions in enumerate(CONDITION_GROUPS.values())
@@ -149,7 +174,10 @@ def main():
     )
     plot_comparison(
         time_axis, condition_positions, minutes, mean,
-        title="Training time (min)", limits=(0, 125), decimals=1, vertical=args.vertical,
+        title="Training time (min)",
+        # The paper's axis, widened if slower GPUs need it.
+        limits=(0, max(125, 1.05 * max(max(values) for values in minutes.values()))),
+        decimals=1, vertical=args.vertical,
     )
     plot_comparison(
         memory_axis, condition_positions, memory_gib, median,
@@ -171,7 +199,9 @@ def main():
     if not args.vertical:
         figure.text(
             0.5, 0.055,
-            "Accuracy uses six seeds. Cost uses four uninterrupted H100 runs per condition. "
+            "Accuracy uses six seeds. Cost uses "
+            + ("four uninterrupted H100 runs" if as_in_paper else "up to four uninterrupted runs")
+            + " per condition. "
             "Time excludes development generation.",
             ha="center",
         )

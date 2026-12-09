@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 ANALYSIS = Path(os.environ.get("STUDY_DIR", RESULTS / "metamathqa")) / "analysis"
 # Superseded by 01-h1-calculation.png and 02-h2-calculation.png; kept for its constants.
-OUTPUT = RESULTS / "figures" / "01-primary-result.png"
+OUTPUT = Path(os.environ.get("FIGURES_DIR", RESULTS / "figures")) / "01-primary-result.png"
 PRACTICAL_MARGIN_PP = 2  # Prespecified in docs/PROTOCOL.md.
 CONFIRMATION_SEED_COUNT = 6
 T_CRITICAL_95_DF_5 = 2.570581835636314  # Two-sided interval for six paired seeds.

@@ -17,7 +17,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 read -r -a conditions <<< "${1:-D-S D-R}"
 seed="${2:-101}"
 root="${ROOT:-outputs/reproduce/metamathqa-rerun}"
-hours="${WALL_HOURS:-24}"
+hours="${WALL_HOURS:-24}"   # total budget for this script; it stops safely when it runs out
+start=$(date +%s)
+remaining() {  # hours left of WALL_HOURS
+  awk -v h="$hours" -v s="$start" -v n="$(date +%s)" 'BEGIN { r = h - (n - s) / 3600; if (r <= 0.01) exit 1; printf "%.3f", r }'
+}
 
 .venv/bin/python -m experiments.metamathqa prepare --directory "$root"
 if ! cmp -s "$root/settings.json" results/metamathqa/settings.json; then
@@ -37,9 +41,10 @@ if [[ ! -d "$root/test/BASE" ]]; then
   mkdir -p "$root/test" && cp -R results/metamathqa/test/BASE "$root/test/BASE"
 fi
 
-CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" .venv/bin/python -m experiments.metamathqa \
-  confirm --conditions "${conditions[@]}" --seeds "$seed" --directory "$root" --wall-hours "$hours"
-CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" .venv/bin/python -m experiments.metamathqa \
-  test --conditions "${conditions[@]}" --seeds "$seed" --directory "$root" --wall-hours "$hours"
+for step in confirm test; do
+  left=$(remaining) || { echo "WALL_HOURS used up; run the same command again to resume." >&2; exit 1; }
+  CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" .venv/bin/python -m experiments.metamathqa \
+    "$step" --conditions "${conditions[@]}" --seeds "$seed" --directory "$root" --wall-hours "$left"
+done
 
 .venv/bin/python reproduce/verify_metamathqa.py --rerun "$root"

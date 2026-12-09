@@ -6,3 +6,11 @@
 outputs
 runs
 **/__pycache__
+# Local secrets and large working files (as in .gitignore)
+.env
+configs/telegram.local.json
+data
+checkpoints
+logs
+archives
+*.safetensors

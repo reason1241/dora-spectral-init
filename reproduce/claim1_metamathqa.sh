@@ -26,9 +26,9 @@ echo "== Regenerating analysis from raw evidence in $work"
 echo "== Verifying against results/metamathqa/analysis"
 .venv/bin/python reproduce/verify_metamathqa.py "$work/analysis"
 
-# The figure scripts read results/metamathqa, whose tables were just shown to be identical.
+# Drawn from the tables just regenerated in $work, not the committed ones.
 echo "== Drawing the report figures"
 for plot in condition_accuracy h1_calculation h2_calculation training_cost convergence; do
-  FIGURES_DIR="$work/figures" .venv/bin/python "scripts/plot_$plot.py" >/dev/null
+  STUDY_DIR="$work" FIGURES_DIR="$work/figures" .venv/bin/python "scripts/plot_$plot.py" >/dev/null
 done
 echo "Report figures: $work/figures/ (compare with results/figures/)"

@@ -190,10 +190,14 @@ The study took about 270 H100 GPU-hours, and no model weights are committed. Rep
 | Command | What it does | Output |
 |---|---|---|
 | `bash reproduce/claim2_inference.sh` | Claim 2: re-measures inference cost, ~20 min | `outputs/reproduce/inference/`: one JSON per condition, plus figure 04 |
-| `bash reproduce/claim1_rerun_pair_gpu.sh` | Claim 1: retrains and tests one seed pair, ~9 h (optional) | `outputs/reproduce/metamathqa-rerun/`; prints a comparison with the paper's runs |
+| `bash reproduce/claim1_rerun_pair_gpu.sh ["CONDITIONS"] [SEED]` | Claim 1: retrains and tests one seed pair, ~9 h (optional). `CONDITIONS` is any of `A-S A-R D-S D-R E-S E-R L0 D0` (default `"D-S D-R"`); `SEED` is one of `101 202 303 404 505 606` (default `101`). Examples:<br>`bash reproduce/claim1_rerun_pair_gpu.sh`<br>`bash reproduce/claim1_rerun_pair_gpu.sh "E-S E-R" 303`<br>`WALL_HOURS=7.5 bash reproduce/claim1_rerun_pair_gpu.sh "A-S A-R" 202` (8-hour session) | `outputs/reproduce/metamathqa-rerun/`; prints a comparison with the paper's runs |
 | `bash reproduce/full_study.sh` | The whole study from scratch: tuning, 48 runs, tests, inference cost, ~270 GPU-h | `outputs/metamathqa/`: `analysis/` (tables) and `figures/` (report figures 00–05) |
 
-**Session length.** Request the same PACE session as in [Setup](#setup-and-examples), but as long as you can get: `claim2_inference.sh` fits in 1 hour, and the two training scripts take ~9 h and ~270 h. The training scripts stop safely `WALL_HOURS` hours after they start, saving their progress; analysis and figures run after that, so leave about 30 minutes. **Always set `WALL_HOURS` a little below your session length.** The defaults, 16 for `full_study.sh` and 24 for `claim1_rerun_pair_gpu.sh`, assume a session at least that long, otherwise PACE kills the job first and the training since the last save is lost. To resume, run the same command again in the next session. For example, in an 8-hour session: `WALL_HOURS=7.5 bash reproduce/full_study.sh`. Figure `03-training-cost` only counts confirmation runs that finished without a stop: a resumed run's timer and peak-memory record restart, and steps since its last save are trained twice. It uses up to four such runs per condition, as the paper did, and prints a note when a condition has fewer. Longer sessions leave more runs uninterrupted.
+**Session length.** Request the same PACE session as in [Setup](#setup-and-examples), but as long as you can get. `claim2_inference.sh` fits in 1 hour. The training scripts, `claim1_rerun_pair_gpu.sh` (~9 h) and `full_study.sh` (~270 h), may need several sessions:
+
+- **Set `WALL_HOURS` about 30 minutes below your session length,** e.g. `WALL_HOURS=7.5 bash reproduce/full_study.sh` in an 8-hour session. Training then stops and saves in time for analysis and figures to finish. The defaults (24 and 16 hours) assume a session at least that long; otherwise PACE kills the job and unsaved training is lost.
+- **To resume,** run the same command again.
+- **Figure `03-training-cost`** only counts runs that were never stopped, because resuming throws off a run's timing and memory record. It uses up to four per condition, matching the paper, and prints a note when a condition has fewer.
 
 Each script in detail:
 
